@@ -1,0 +1,733 @@
+<?php
+session_start();
+date_default_timezone_set('Asia/Bangkok');
+require_once 'db.php';
+
+// ================= BACKEND API (รับค่า POST จากหน้า timein.php เอง) =================
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'upload_timein') {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $base64Image = $_POST['base64'] ?? '';
+    $userId      = trim($_POST['userId'] ?? ($_SESSION['userId'] ?? '-'));
+    $userName    = trim($_POST['name'] ?? ($_SESSION['name'] ?? '-'));
+
+    if ($base64Image === '') {
+        echo json_encode(['success' => false, 'message' => 'ไม่พบข้อมูลรูปภาพ']);
+        exit;
+    }
+
+    try {
+        // 1. สร้างตาราง time_in อัตโนมัติหากยังไม่มีในฐานข้อมูล
+        $createTableSql = "
+            CREATE TABLE IF NOT EXISTS `time_in` (
+                `id` int(11) NOT NULL AUTO_INCREMENT,
+                `recorded_at` datetime NOT NULL,
+                `work_date` date NOT NULL,
+                `work_time` time NOT NULL,
+                `user_code` varchar(100) NOT NULL,
+                `full_name` varchar(200) NOT NULL,
+                `image_url` varchar(255) NOT NULL,
+                PRIMARY KEY (`id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ";
+        if (!$conn->query($createTableSql)) {
+            throw new Exception("ไม่สามารถเตรียมตารางข้อมูลได้: " . $conn->error);
+        }
+
+        // 2. เตรียมโฟลเดอร์เก็บรูปภาพ uploads/timein/
+        $uploadDir = __DIR__ . '/uploads/timein/';
+        if (!is_dir($uploadDir)) {
+            if (!mkdir($uploadDir, 0755, true)) {
+                throw new Exception("ไม่สามารถสร้างโฟลเดอร์เก็บรูปภาพได้");
+            }
+        }
+
+        // ถอดรหัส Base64 เป็นไฟล์รูปภาพ
+        $binaryData = base64_decode($base64Image);
+        if ($binaryData === false) {
+            throw new Exception("ข้อมูลรูปภาพไม่ถูกต้อง");
+        }
+
+        $safeUserCode   = preg_replace('/[^a-zA-Z0-9_-]/', '', $userId ?: 'USR');
+        $finalFileName  = 'TimeIn_' . $safeUserCode . '_' . date('Ymd_His') . '_' . mt_rand(100, 999) . '.jpg';
+        $targetFilePath = $uploadDir . $finalFileName;
+        $relativeUrl    = 'uploads/timein/' . $finalFileName;
+
+        if (file_put_contents($targetFilePath, $binaryData) === false) {
+            throw new Exception("ไม่สามารถบันทึกรูปภาพลงเซิร์ฟเวอร์ได้");
+        }
+
+        // 3. บันทึกข้อมูลลงตาราง time_in
+        $nowDatetime = date('Y-m-d H:i:s');
+        $workDate    = date('Y-m-d');
+        $workTime    = date('H:i:s');
+        $saveUserId  = $userId !== '' ? $userId : '-';
+        $saveName    = $userName !== '' ? $userName : '-';
+
+        $stmt = $conn->prepare("
+            INSERT INTO time_in (recorded_at, work_date, work_time, user_code, full_name, image_url)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ");
+        if (!$stmt) {
+            throw new Exception("เกิดข้อผิดพลาดในการเตรียม SQL: " . $conn->error);
+        }
+
+        $stmt->bind_param("ssssss", $nowDatetime, $workDate, $workTime, $saveUserId, $saveName, $relativeUrl);
+        if ($stmt->execute()) {
+            $stmt->close();
+            echo json_encode([
+                'success' => true,
+                'message' => 'บันทึกเวลาเข้ากะสำเร็จ',
+                'fileUrl' => $relativeUrl
+            ]);
+            exit;
+        } else {
+            $err = $stmt->error;
+            $stmt->close();
+            throw new Exception($err);
+        }
+    } catch (Exception $e) {
+        echo json_encode([
+            'success' => false,
+            'message' => $e->getMessage()
+        ]);
+        exit;
+    }
+}
+?>
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>StockFlow - บันทึกเข้ากะทำงาน</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Boxicons -->
+    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Prompt', 'sans-serif'] },
+                    colors: { sidebar: '#1E1B3A', primary: '#5B4EFA', bglight: '#F4F6F9' }
+                }
+            }
+        }
+    </script>
+    <style>
+        *, ::before, ::after { box-sizing: border-box; }
+        html, body { 
+            font-family: 'Prompt', sans-serif; 
+            background-color: #F4F6F9; 
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            max-width: 100%;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        /* ป้องกัน SweetAlert2 บีบความสูงของหน้าจอ */
+        body.swal2-height-auto {
+            height: 100vh !important;
+        }
+        .content-area::-webkit-scrollbar { width: 6px; height: 6px; }
+        .content-area::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
+
+        .btn-submit {
+            background-color: #cbd5e1;
+            color: white;
+            cursor: not-allowed;
+        }
+        .btn-submit.active {
+            background-color: #22c55e;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(34, 197, 94, 0.25);
+        }
+        .btn-submit.active:hover {
+            background-color: #16a34a;
+        }
+    </style>
+</head>
+<body class="flex min-h-screen w-full text-gray-800 relative bg-bglight">
+
+    <!-- Overlay สำหรับมือถือ -->
+    <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden backdrop-blur-[1px] transition-opacity" onclick="toggleSidebar()"></div>
+    
+    <!-- ================= Sidebar (ล็อกเต็มความสูงซ้ายมือเสมอ ไม่หดตัวเมื่อมี Popup) ================= -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 w-64 h-screen bg-sidebar text-white flex flex-col justify-between z-50 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shrink-0 overflow-y-auto">
+        <div>
+            <!-- Logo & Close Button (Mobile) -->
+            <div class="px-6 py-6 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shrink-0">
+                        <i class='bx bx-package text-2xl'></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-semibold tracking-wide">StockFlow</h1>
+                        <p class="text-[11px] text-gray-400">ระบบขายและจัดการสต๊อก</p>
+                    </div>
+                </div>
+                <button aria-label="ปิดเมนู" class="lg:hidden text-gray-400 hover:text-white p-1" onclick="toggleSidebar()">
+                    <i class='bx bx-x text-3xl'></i>
+                </button>
+            </div>
+
+            <!-- Menu -->
+            <div class="px-4 mt-2">
+                <p class="text-xs text-gray-500 mb-2 px-3">เมนูหลัก</p>
+                <nav class="space-y-1">
+                    <a href="POS.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-spreadsheet text-xl shrink-0'></i>
+                        <span class="text-sm font-medium">จุดบริการขาย (POS)</span>
+                    </a>
+                    <a href="dashboard.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-pie-chart-alt-2 text-xl shrink-0'></i>
+                        <span class="text-sm font-medium">Dashboard</span>
+                    </a>
+                    <a href="inventory.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-cube-alt text-xl shrink-0'></i>
+                        <span class="text-sm font-medium">สต๊อกสินค้า (Inventory)</span>
+                    </a>
+                    <a href="in-out.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-history text-xl shrink-0'></i>
+                        <span class="text-sm font-medium leading-tight">ประวัติการขายและตัดสต๊อกสินค้า</span>
+                    </a>
+                    <a href="timein.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-primary text-white shadow-lg transition">
+                        <i class='bx bx-time-five text-xl shrink-0'></i>
+                        <span class="text-sm font-medium">บันทึกเข้ากะทำงาน</span>
+                    </a>
+
+                    <!-- เมนูแอดมิน -->
+                    <div id="adminSidebarMenu" class="hidden flex-col space-y-1">
+                        <p class="text-xs text-gray-500 mb-2 px-3 mt-4 pt-3 border-t border-white/10">สำหรับผู้ดูแลระบบ</p>
+                        
+                        <a href="managetime.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-calendar-check text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">จัดการเข้าออกงาน (Admin)</span>
+                        </a>
+
+                        <a href="managebranch.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-store-alt text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">จัดการสาขา (Admin)</span>
+                        </a>
+
+                        <a href="manageuser.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-group text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">จัดการผู้ใช้งาน (Admin)</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </div>
+
+        <!-- User Profile ล็อกชิดขอบล่างเสมอ -->
+        <div class="p-4 mt-auto border-t border-white/10 bg-sidebar flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                    <i class='bx bx-user text-xl'></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate" id="display-name">กำลังโหลด...</p>
+                    <p class="text-xs text-gray-400 truncate" id="display-role">...</p>
+                </div>
+            </div>
+            <button onclick="logout()" title="ออกจากระบบ" class="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition cursor-pointer shrink-0">
+                <i class='bx bx-log-out text-xl'></i>
+            </button>
+        </div>
+    </aside>
+
+    <!-- ================= Main Content ================= -->
+    <main class="flex-1 flex flex-col min-h-screen w-full min-w-0 relative">
+        
+        <!-- Topbar -->
+        <header class="sticky top-0 bg-white px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex items-center justify-between border-b border-gray-100 shadow-sm z-20 shrink-0 gap-2">
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <button aria-label="เปิดเมนู" class="lg:hidden text-gray-600 hover:text-primary p-1 -ml-1 transition flex items-center shrink-0" onclick="toggleSidebar()">
+                    <i class='bx bx-menu text-2xl sm:text-3xl'></i>
+                </button>
+                <h2 class="text-base sm:text-xl lg:text-2xl font-semibold truncate">บันทึกเข้ากะทำงาน</h2>
+            </div>
+            
+            <div class="flex items-center gap-2 sm:gap-4 shrink-0">
+                <div class="text-gray-600 font-medium tracking-wide text-xs sm:text-sm md:text-base font-mono bg-gray-100 px-2.5 sm:px-3.5 py-1.5 rounded-lg" id="currentTimeHeader">
+                    --:--:--
+                </div>
+            </div>
+        </header>
+
+        <!-- Content Area -->
+        <div class="flex-1 px-3 py-6 sm:p-6 lg:p-10 flex items-center justify-center">
+            
+            <!-- Card บันทึกเข้ากะ -->
+            <div class="w-full max-w-[540px] mx-auto">
+                <div class="bg-white rounded-2xl px-4 py-6 sm:p-8 shadow-sm border border-gray-100 text-center">
+                    
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 bg-indigo-50 text-primary rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4">
+                        <i class='bx bx-camera text-2xl sm:text-3xl'></i>
+                    </div>
+                    
+                    <h3 class="text-lg sm:text-xl font-bold text-gray-800 mb-1">ลงเวลาปฏิบัติงาน</h3>
+                    <p class="text-xs sm:text-sm text-gray-500 mb-5 sm:mb-6">กรุณาถ่ายภาพเพื่อยืนยันการเข้ากะ</p>
+
+                    <!-- ส่วนแสดงวันที่และเวลาแบบ Real-time -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 mb-4 sm:mb-5">
+                        <div class="border border-gray-200 rounded-xl p-3 text-left flex items-center gap-3 bg-gray-50/70">
+                            <i class='bx bx-calendar text-xl sm:text-2xl text-gray-400 shrink-0'></i>
+                            <div class="min-w-0">
+                                <span class="block text-[11px] sm:text-xs text-gray-500">วันที่ (Date)</span>
+                                <div id="currentDate" class="text-sm sm:text-base font-semibold text-gray-800 truncate">-</div>
+                            </div>
+                        </div>
+                        <div class="border border-gray-200 rounded-xl p-3 text-left flex items-center gap-3 bg-gray-50/70">
+                            <i class='bx bx-time-five text-xl sm:text-2xl text-gray-400 shrink-0'></i>
+                            <div class="min-w-0">
+                                <span class="block text-[11px] sm:text-xs text-gray-500">เวลา (Time)</span>
+                                <div id="currentTime" class="text-base sm:text-lg font-bold text-primary font-mono truncate">-</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Fallback input สำหรับมือถือที่บล็อก WebRTC -->
+                    <input id="camera" type="file" accept="image/*" capture="environment" hidden>
+                    <canvas id="snapshotCanvas" class="hidden"></canvas>
+
+                    <!-- พื้นที่แสดงกล้องสด (Video) และรูปที่ถ่าย (Preview) -->
+                    <div class="bg-[#151a25] rounded-xl h-60 sm:h-64 md:h-72 flex flex-col items-center justify-center text-gray-400 mb-4 sm:mb-5 relative overflow-hidden" id="cameraArea">
+                        <div id="cameraPlaceholder" class="flex flex-col items-center justify-center p-4">
+                            <i class='bx bx-video-off text-3xl sm:text-4xl mb-2 opacity-80'></i>
+                            <div class="text-xs sm:text-sm">กล้องปิดอยู่</div>
+                        </div>
+
+                        <!-- กล้องถ่ายทอดสด (WebRTC) -->
+                        <video id="liveVideo" autoplay playsinline muted class="w-full h-full object-cover hidden absolute inset-0 bg-[#151a25]"></video>
+
+                        <!-- ปุ่มสลับกล้องหน้า/หลัง (แสดงเมื่อเปิดกล้องสด) -->
+                        <button type="button" id="switchCameraBtn" onclick="switchCamera()" title="สลับกล้อง" class="hidden absolute top-3 right-3 z-10 bg-black/60 hover:bg-black/80 text-white w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-sm transition">
+                            <i class='bx bx-refresh text-xl'></i>
+                        </button>
+
+                        <!-- ภาพตัวอย่างหลังถ่าย -->
+                        <img id="preview" alt="ภาพถ่ายเข้ากะ" class="w-full h-full object-cover hidden absolute inset-0 bg-[#151a25]">
+                    </div>
+
+                    <!-- ปุ่มเปิดกล้อง / กดถ่ายรูป / ถ่ายรูปใหม่ -->
+                    <button type="button" id="takePhotoBtn" onclick="handleCameraButton()" class="bg-[#1e2532] hover:bg-slate-900 active:scale-[0.99] text-white rounded-xl py-3 px-4 w-full text-sm sm:text-base font-medium flex items-center justify-center gap-2 mb-3 transition shadow-sm">
+                        <i class='bx bx-camera text-lg sm:text-xl'></i>
+                        <span>เปิดกล้อง</span>
+                    </button>
+
+                    <!-- ปุ่มยืนยัน -->
+                    <button type="button" id="uploadBtn" onclick="showModal()" disabled class="btn-submit active:scale-[0.99] rounded-xl py-3 px-4 w-full text-sm sm:text-base font-medium flex items-center justify-center gap-2 transition">
+                        <i class='bx bx-check-circle text-lg sm:text-xl'></i>
+                        <span>ยืนยันบันทึกเข้ากะ</span>
+                    </button>
+                    
+                    <div id="status" class="mt-3 sm:mt-4 font-medium text-xs sm:text-sm"></div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- ================= Modal ยืนยันการอัปโหลด ================= -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-[340px] sm:max-w-sm text-center shadow-2xl">
+            <div class="w-12 h-12 rounded-full bg-green-100 text-green-600 flex items-center justify-center mx-auto mb-3">
+                <i class='bx bx-check-shield text-3xl'></i>
+            </div>
+            <h3 class="text-lg sm:text-xl font-bold text-gray-800 mb-1">ยืนยันการบันทึก?</h3>
+            <p class="text-gray-500 text-xs sm:text-sm mb-6">คุณต้องการบันทึกการเข้ากะด้วยรูปภาพนี้ใช่หรือไม่?</p>
+            <div class="flex gap-3">
+                <button type="button" id="cancelBtnModal" onclick="closeModal()" class="flex-1 py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium text-sm sm:text-base transition">ยกเลิก</button>
+                <button type="button" id="uploadConfirmBtn" onclick="upload()" class="flex-1 py-2.5 px-4 rounded-xl bg-green-500 hover:bg-green-600 text-white font-medium text-sm sm:text-base transition shadow-md shadow-green-200">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= Modal แจ้งเตือน Loading ================= -->
+    <div id="loadingModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-4 z-[80] backdrop-blur-sm transition-opacity">
+        <div class="bg-white p-6 rounded-2xl flex flex-col items-center text-center max-w-[300px] w-full shadow-2xl">
+            <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <p class="text-gray-700 text-sm sm:text-base font-medium" id="loading-text">กำลังบันทึกข้อมูล กรุณารอสักครู่...</p>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // ฟังก์ชันระบบ Session (Sidebar & Authentication)
+        // ==========================================
+        let currentUserSession = null;
+        let currentUser = null; 
+
+        function logout() {
+            stopCameraStream();
+            localStorage.removeItem('clinicSession');
+            window.location.href = "index.php";
+        }
+
+        function showLoginRequiredAlert() {
+            const loadingModal = document.getElementById('loadingModal');
+            if (loadingModal) {
+                loadingModal.classList.add('hidden');
+                loadingModal.classList.remove('flex');
+            }
+            Swal.fire({
+                icon: 'warning',
+                title: 'กรุณาเข้าสู่ระบบ',
+                text: 'คุณต้องเข้าสู่ระบบก่อนใช้งานหน้านี้',
+                confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
+                confirmButtonColor: '#5B4EFA',
+                allowOutsideClick: false,
+                heightAuto: false
+            }).then((result) => {
+                if (result.isConfirmed) { window.location.href = "index.php"; }
+            });
+        }
+
+        function showSessionExpiredAlert() {
+            const loadingModal = document.getElementById('loadingModal');
+            if (loadingModal) {
+                loadingModal.classList.add('hidden');
+                loadingModal.classList.remove('flex');
+            }
+            Swal.fire({
+                icon: 'info',
+                title: 'เซสชั่นหมดอายุ',
+                text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
+                confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
+                confirmButtonColor: '#5B4EFA',
+                allowOutsideClick: false,
+                heightAuto: false
+            }).then((result) => {
+                if (result.isConfirmed) { window.location.href = "index.php"; }
+            });
+        }
+
+        function checkSession() {
+            const sessionStr = localStorage.getItem('clinicSession');
+            if (!sessionStr) {
+                showLoginRequiredAlert();
+                return false;
+            }
+
+            try {
+                const session = JSON.parse(sessionStr);
+                const now = new Date().getTime();
+
+                if (now > session.expiry) {
+                    localStorage.removeItem('clinicSession');
+                    showSessionExpiredAlert();
+                    return false;
+                }
+
+                currentUserSession = session.user;
+                currentUser = currentUserSession;
+
+                const nameEl = document.getElementById('display-name');
+                const roleEl = document.getElementById('display-role');
+                if (nameEl) nameEl.innerText = currentUserSession.name || '-';
+                if (roleEl) roleEl.innerText = (currentUserSession.role || '').toUpperCase();
+
+                const role = (currentUserSession.role || '').toLowerCase();
+                if (role === 'admin' || role === 'superadmin') {
+                    const adminMenu = document.getElementById('adminSidebarMenu');
+                    if (adminMenu) {
+                        adminMenu.classList.remove('hidden');
+                        adminMenu.classList.add('flex');
+                    }
+                }
+                return true;
+            } catch (e) {
+                localStorage.removeItem('clinicSession');
+                showLoginRequiredAlert();
+                return false;
+            }
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+            document.getElementById('sidebarOverlay').classList.toggle('hidden');
+        }
+
+        // ==========================================
+        // ฟังก์ชันของระบบกล้องถ่ายสด (WebRTC + Fallback)
+        // ==========================================
+        let mediaStream = null;
+        let isCameraLive = false;
+        let capturedBase64 = null;
+        let facingMode = 'user'; // เริ่มต้นกล้องหน้าสำหรับถ่ายรูปพนักงานเข้ากะ
+
+        function updateDateTime() {
+            const now = new Date();
+            const dateOptions = { year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('currentDate').innerText = now.toLocaleDateString('th-TH', dateOptions);
+            
+            const timeStr = now.toLocaleTimeString('th-TH', { hour12: false });
+            document.getElementById('currentTime').innerText = timeStr;
+
+            const headerTimeEl = document.getElementById('currentTimeHeader');
+            if (headerTimeEl) headerTimeEl.innerText = timeStr;
+        }
+        
+        setInterval(updateDateTime, 1000);
+        updateDateTime(); 
+
+        document.addEventListener("DOMContentLoaded", function() {
+            if (!checkSession()) return;
+            setInterval(checkSession, 60000); 
+
+            // Fallback สำหรับเบราว์เซอร์ที่เปิดกล้องผ่าน file input
+            const cameraInput = document.getElementById("camera");
+            if (cameraInput) {
+                cameraInput.addEventListener("change", function(e) {
+                    const file = e.target.files[0];
+                    if (!file) return;
+
+                    // ป้องกันรูปเก่าจากแกลลอรี่ (ต้องถ่ายภายใน 2 นาที)
+                    if (Date.now() - file.lastModified > 120000) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'ไม่อนุญาต',
+                            text: 'ไม่อนุญาตให้เลือกรูปจากแกลลอรี่ กรุณาใช้กล้องถ่ายรูปใหม่เพื่อบันทึกเข้ากะเท่านั้นครับ',
+                            confirmButtonColor: '#ef4444',
+                            confirmButtonText: 'ตกลง',
+                            heightAuto: false
+                        });
+                        e.target.value = ""; 
+                        return; 
+                    }
+
+                    const reader = new FileReader();
+                    reader.onload = function(ev) {
+                        const dataUrl = ev.target.result;
+                        capturedBase64 = dataUrl.split(",")[1];
+                        showCapturedPreview(dataUrl);
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+        });
+
+        async function handleCameraButton() {
+            if (isCameraLive) {
+                // กำลังเปิดกล้องสดอยู่ -> กดเพื่อจับภาพ (Capture)
+                captureFrame();
+            } else {
+                // ยังไม่ได้เปิดกล้อง หรือต้องการถ่ายใหม่ -> เปิดกล้องสด
+                await startLiveCamera();
+            }
+        }
+
+        async function startLiveCamera() {
+            capturedBase64 = null;
+            document.getElementById("status").innerHTML = "";
+
+            const uploadBtn = document.getElementById("uploadBtn");
+            uploadBtn.disabled = true;
+            uploadBtn.classList.remove("active");
+
+            // ตรวจสอบว่าเบราว์เซอร์รองรับ WebRTC getUserMedia หรือไม่
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                try {
+                    stopCameraStream();
+                    mediaStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+                        audio: false
+                    });
+
+                    const videoEl = document.getElementById("liveVideo");
+                    const imgEl   = document.getElementById("preview");
+                    const phEl    = document.getElementById("cameraPlaceholder");
+                    const swBtn   = document.getElementById("switchCameraBtn");
+
+                    videoEl.srcObject = mediaStream;
+                    videoEl.classList.remove("hidden");
+                    imgEl.classList.add("hidden");
+                    phEl.classList.add("hidden");
+                    swBtn.classList.remove("hidden");
+
+                    isCameraLive = true;
+
+                    const btn = document.getElementById("takePhotoBtn");
+                    btn.className = "bg-primary hover:bg-indigo-700 active:scale-[0.99] text-white rounded-xl py-3 px-4 w-full text-sm sm:text-base font-medium flex items-center justify-center gap-2 mb-3 transition shadow-md";
+                    btn.innerHTML = `<i class='bx bx-camera text-lg sm:text-xl'></i><span>ถ่ายภาพ</span>`;
+                    return;
+                } catch (err) {
+                    console.warn("WebRTC Camera unavailable, fallback to file input:", err);
+                }
+            }
+
+            // Fallback: เปิดกล้องผ่าน <input type="file" capture>
+            const cameraInput = document.getElementById('camera');
+            if (cameraInput) cameraInput.click();
+        }
+
+        async function switchCamera() {
+            facingMode = (facingMode === 'user') ? 'environment' : 'user';
+            if (isCameraLive) {
+                await startLiveCamera();
+            }
+        }
+
+        function captureFrame() {
+            const videoEl  = document.getElementById("liveVideo");
+            const canvasEl = document.getElementById("snapshotCanvas");
+
+            if (!videoEl.videoWidth || !videoEl.videoHeight) return;
+
+            canvasEl.width  = videoEl.videoWidth;
+            canvasEl.height = videoEl.videoHeight;
+
+            const ctx = canvasEl.getContext("2d");
+            ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+
+            const dataUrl  = canvasEl.toDataURL("image/jpeg", 0.85);
+            capturedBase64 = dataUrl.split(",")[1];
+
+            stopCameraStream();
+            showCapturedPreview(dataUrl);
+        }
+
+        function showCapturedPreview(dataUrl) {
+            const videoEl = document.getElementById("liveVideo");
+            const imgEl   = document.getElementById("preview");
+            const phEl    = document.getElementById("cameraPlaceholder");
+            const swBtn   = document.getElementById("switchCameraBtn");
+
+            videoEl.classList.add("hidden");
+            swBtn.classList.add("hidden");
+            phEl.classList.add("hidden");
+
+            imgEl.src = dataUrl;
+            imgEl.classList.remove("hidden");
+
+            const btn = document.getElementById("takePhotoBtn");
+            btn.className = "bg-[#1e2532] hover:bg-slate-900 active:scale-[0.99] text-white rounded-xl py-3 px-4 w-full text-sm sm:text-base font-medium flex items-center justify-center gap-2 mb-3 transition shadow-sm";
+            btn.innerHTML = `<i class='bx bx-refresh text-lg sm:text-xl'></i><span>ถ่ายรูปใหม่</span>`;
+
+            const uploadBtn = document.getElementById("uploadBtn");
+            uploadBtn.disabled = false;
+            uploadBtn.classList.add("active");
+        }
+
+        function stopCameraStream() {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+            isCameraLive = false;
+        }
+        
+        function showModal() { 
+            const modal = document.getElementById("confirmModal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+        function closeModal() { 
+            const modal = document.getElementById("confirmModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        async function upload() {
+            closeModal(); 
+            if (!capturedBase64) return;
+
+            const statusEl = document.getElementById("status");
+            statusEl.innerHTML = "";
+            
+            const loadingModal = document.getElementById("loadingModal");
+            loadingModal.classList.remove("hidden");
+            loadingModal.classList.add("flex");
+            
+            const uploadBtn = document.getElementById("uploadBtn");
+            uploadBtn.disabled = true;
+            uploadBtn.classList.remove("active");
+            document.getElementById("takePhotoBtn").disabled = true;
+
+            const formData = new URLSearchParams();
+            formData.append('action', 'upload_timein');
+            formData.append('base64', capturedBase64);
+            formData.append('userId', (currentUser && currentUser.userId) ? currentUser.userId : '-');
+            formData.append('name', (currentUser && currentUser.name) ? currentUser.name : '-');
+
+            try {
+                const response = await fetch('timein.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: formData
+                });
+
+                const res = await response.json();
+
+                loadingModal.classList.add("hidden");
+                loadingModal.classList.remove("flex");
+
+                if (!res.success) {
+                    statusEl.innerHTML = `<span class="text-red-500">❌ บันทึกไม่สำเร็จ: ${res.message || "ไม่ทราบสาเหตุ"}</span>`;
+                    resetUIBtnOnly();
+                    return;
+                }
+
+                statusEl.innerHTML = `<span class="text-green-600 font-semibold">✔ บันทึกเวลาเข้ากะสำเร็จ!</span>`;
+                resetUI();
+                
+                setTimeout(() => {
+                    statusEl.innerHTML = "";
+                }, 4000);
+            } catch (err) {
+                loadingModal.classList.add("hidden");
+                loadingModal.classList.remove("flex");
+                
+                statusEl.innerHTML = `<span class="text-red-500">❌ การเชื่อมต่อผิดพลาด: ${err.message}</span>`;
+                resetUIBtnOnly();
+            }
+        }
+
+        function resetUIBtnOnly() {
+            document.getElementById("takePhotoBtn").disabled = false;
+            const uploadBtn = document.getElementById("uploadBtn");
+            uploadBtn.disabled = false;
+            uploadBtn.classList.add("active");
+        }
+
+        function resetUI() {
+            stopCameraStream();
+            document.getElementById("camera").value = "";
+            capturedBase64 = null;
+
+            const img   = document.getElementById("preview");
+            const video = document.getElementById("liveVideo");
+            const swBtn = document.getElementById("switchCameraBtn");
+
+            img.src = "";
+            img.classList.add("hidden");
+            video.classList.add("hidden");
+            swBtn.classList.add("hidden");
+            document.getElementById("cameraPlaceholder").classList.remove("hidden");
+
+            const takePhotoBtn = document.getElementById("takePhotoBtn");
+            takePhotoBtn.disabled = false;
+            takePhotoBtn.className = "bg-[#1e2532] hover:bg-slate-900 active:scale-[0.99] text-white rounded-xl py-3 px-4 w-full text-sm sm:text-base font-medium flex items-center justify-center gap-2 mb-3 transition shadow-sm";
+            takePhotoBtn.innerHTML = `<i class='bx bx-camera text-lg sm:text-xl'></i><span>เปิดกล้อง</span>`;
+            
+            const uploadBtn = document.getElementById("uploadBtn");
+            uploadBtn.disabled = true;
+            uploadBtn.classList.remove("active");
+        }
+
+        window.addEventListener('beforeunload', stopCameraStream);
+    </script>
+</body>
+</html>
