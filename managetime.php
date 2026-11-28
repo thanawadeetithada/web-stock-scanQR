@@ -280,8 +280,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     <!-- Google Fonts: Prompt -->
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
-    <!-- Boxicons -->
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <!-- Boxicons (เปลี่ยนเป็น jsDelivr เพื่อความเร็วและเสถียร) -->
+    <link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -313,7 +313,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         input[type="time"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     </style>
 </head>
-<body class="flex h-[100dvh] overflow-hidden text-gray-800 relative">
+<body class="flex h-[100dvh] overflow-hidden text-gray-800 relative" onclick="closeDropdownIfClickedOutside(event)">
+
+    <!-- Loading Overlay (บังทั้งหน้าจอรวม Sidebar ระหว่างรอโหลดข้อมูลและไอคอน) -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-white/90 z-[60] flex flex-col items-center justify-center p-4 text-center backdrop-blur-sm">
+        <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <p class="text-gray-600 text-sm sm:text-base font-medium" id="loadingText">กำลังตรวจสอบสิทธิ์และโหลดข้อมูล...</p>
+    </div>
 
     <!-- ================= Overlay (Mobile Sidebar) ================= -->
     <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden backdrop-blur-[1px] transition-opacity" onclick="toggleSidebar()"></div>
@@ -400,15 +409,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
     <!-- ================= Main Content ================= -->
     <main class="flex-1 flex flex-col h-[100dvh] w-full min-w-0 relative">
-        
-        <!-- Loading Overlay -->
-        <div id="loadingOverlay" class="absolute inset-0 bg-white/85 z-30 flex flex-col items-center justify-center p-4 text-center backdrop-blur-sm">
-            <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            <p class="text-gray-600 text-sm sm:text-base font-medium" id="loadingText">กำลังตรวจสอบสิทธิ์และโหลดข้อมูล...</p>
-        </div>
 
         <!-- Topbar -->
         <header class="bg-white px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex items-center justify-between border-b border-gray-100 shadow-sm z-20 shrink-0 gap-2">
@@ -444,7 +444,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 </div>
 
                 <!-- Filters -->
-                <div class="flex flex-col xl:flex-row items-stretch xl:items-center gap-2.5 sm:gap-3 w-full 2xl:w-auto">
+                <div class="flex flex-col xl:flex-row items-stretch gap-2.5 sm:gap-3 w-full 2xl:w-auto">
                     <!-- Date Range -->
                     <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] items-center gap-2 w-full xl:w-auto bg-white border border-gray-200 p-2 rounded-xl shadow-sm">
                         <div class="flex items-center gap-2 w-full">
@@ -460,20 +460,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         </button>
                     </div>
 
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full xl:w-auto">
-                        <!-- Branch Dropdown (Query ตามสาขา) -->
-                        <div class="relative w-full sm:w-48 lg:w-52 shrink-0">
-                            <select id="branchSelect" onchange="loadTimeInData()" class="w-full bg-white border border-gray-300 text-gray-700 py-2.5 px-3.5 rounded-xl focus:ring-primary focus:border-primary shadow-sm outline-none text-base sm:text-sm font-medium cursor-pointer disabled:bg-gray-100 disabled:cursor-not-allowed">
-                                <option value="">กำลังโหลดสาขา...</option>
-                            </select>
+                    <div class="flex flex-col sm:flex-row items-stretch gap-2.5 w-full xl:w-auto">
+                        <!-- Searchable Dropdown สาขา (ความสูงเท่ากับกล่องวันที่) -->
+                        <div class="relative w-full lg:w-60 xl:w-64 shrink-0">
+                            <button type="button" id="branchDropdownBtn" onclick="toggleBranchDropdown(event)" class="w-full h-[52px] xl:h-full bg-white border border-gray-200 text-gray-700 px-3.5 rounded-xl focus:ring-primary focus:border-primary shadow-sm flex justify-between items-center text-sm transition disabled:bg-gray-100 disabled:cursor-not-allowed">
+                                <span id="selectedBranchText" class="truncate">กำลังโหลด...</span>
+                                <i class='bx bx-chevron-down text-lg text-gray-400 shrink-0 ml-2 leading-none'></i>
+                            </button>
+
+                            <!-- เมนู Dropdown -->
+                            <div id="branchDropdownMenu" class="hidden absolute left-0 sm:left-auto sm:right-0 z-50 w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl">
+                                <div class="p-2 border-b border-gray-100">
+                                    <div class="relative">
+                                        <i class='bx bx-search absolute left-3 top-2.5 text-gray-400'></i>
+                                        <input type="text" id="branchSearchInput" onkeyup="filterBranches()" class="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-1 focus:ring-primary" placeholder="ค้นหาสาขา...">
+                                    </div>
+                                </div>
+                                <ul id="branchList" class="max-h-52 overflow-y-auto py-1">
+                                    <!-- รายชื่อสาขาจะถูกสร้างด้วย JS -->
+                                </ul>
+                            </div>
                         </div>
 
-                        <!-- Search Staff -->
+                        <!-- Search Staff (ความสูงเท่ากับกล่องวันที่) -->
                         <div class="relative w-full sm:flex-1 xl:w-60 shrink-0">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <i class='bx bx-search text-gray-400 text-lg'></i>
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                                <i class='bx bx-search text-gray-400 text-lg leading-none'></i>
                             </div>
-                            <input type="text" id="searchInput" onkeyup="filterTable()" class="block w-full pl-9 pr-3 py-2.5 bg-white border border-gray-300 rounded-xl focus:ring-primary focus:border-primary shadow-sm outline-none text-base sm:text-sm" placeholder="ค้นหาชื่อ / รหัสพนักงาน...">
+                            <input type="text" id="searchInput" onkeyup="filterTable()" class="block w-full h-[52px] xl:h-full pl-10 pr-3.5 bg-white border border-gray-200 rounded-xl focus:ring-primary focus:border-primary shadow-sm outline-none text-base sm:text-sm" placeholder="ค้นหาชื่อ / รหัสพนักงาน...">
                         </div>
                     </div>
                 </div>
@@ -587,6 +601,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         let currentUserSession = null;
         let allRecords = [];
         let filteredRecords = [];
+        let branchListArray = [];
+        let currentSelectedBranch = '';
         let currentPage = 1;
         const rowsPerPage = 10;
         let isBranchInitialized = false;
@@ -709,6 +725,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         setInterval(updateClock, 1000);
         updateClock();
 
+        // ---------------- Dropdown สาขา (แบบเดียวกับ Dashboard) ----------------
+        function toggleBranchDropdown(e) {
+            e.stopPropagation();
+            const btn = document.getElementById('branchDropdownBtn');
+            if (btn && btn.disabled) return;
+            const menu = document.getElementById('branchDropdownMenu');
+            menu.classList.toggle('hidden');
+            if (!menu.classList.contains('hidden')) {
+                document.getElementById('branchSearchInput').focus();
+            }
+        }
+
+        function closeDropdownIfClickedOutside(e) {
+            const menu = document.getElementById('branchDropdownMenu');
+            const btn = document.getElementById('branchDropdownBtn');
+            if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
+                menu.classList.add('hidden');
+            }
+        }
+
+        function selectBranch(branchId, branchName) {
+            currentSelectedBranch = branchId;
+            document.getElementById('selectedBranchText').innerText = (branchId === '') ? 'ทั้งหมด (ทุกสาขา)' : branchName;
+            document.getElementById('branchDropdownMenu').classList.add('hidden');
+            document.getElementById('branchSearchInput').value = '';
+
+            renderBranchDropdownList();
+            loadTimeInData();
+        }
+
+        function filterBranches() {
+            const keyword = document.getElementById('branchSearchInput').value.toLowerCase();
+            const listEl = document.getElementById('branchList');
+            listEl.innerHTML = '';
+
+            const filtered = branchListArray.filter(b => b.name.toLowerCase().includes(keyword));
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<li class="px-4 py-3 text-sm text-gray-500 text-center">ไม่พบสาขา</li>`;
+                return;
+            }
+
+            filtered.forEach(branch => {
+                const isSelected = branch.id === currentSelectedBranch;
+                const display = branch.name + (branch.status === 'ปิด' ? ' (ปิด)' : '');
+                const safeName = branch.name.replace(/'/g, "\\'");
+
+                listEl.innerHTML += `
+                    <li onclick="selectBranch('${branch.id}', '${safeName}')" class="px-4 py-2.5 text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer flex justify-between items-center transition ${isSelected ? 'bg-indigo-50 text-indigo-700 font-medium' : ''}">
+                        <span class="truncate">${display}</span>
+                        ${isSelected ? "<i class='bx bx-check text-lg shrink-0'></i>" : ""}
+                    </li>
+                `;
+            });
+        }
+
+        function renderBranchDropdownList() { filterBranches(); }
+
         document.addEventListener('DOMContentLoaded', () => {
             if (!checkAdminSession()) return;
 
@@ -722,40 +796,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         });
 
         function populateBranchDropdown(branches) {
-            const select = document.getElementById('branchSelect');
-            const prevVal = isBranchInitialized ? select.value : '';
-            select.innerHTML = '';
+            const btn = document.getElementById('branchDropdownBtn');
+            const textEl = document.getElementById('selectedBranchText');
+            const prevVal = isBranchInitialized ? currentSelectedBranch : '';
+            branchListArray = [];
 
             if (branches && branches.length > 1) {
-                select.innerHTML += '<option value="">ทุกสาขา</option>';
-            }
-
-            if (branches && branches.length > 0) {
-                branches.forEach(b => {
-                    const statusTag = b.status === 'ปิด' ? ' (ปิด)' : '';
-                    select.innerHTML += `<option value="${b.id}">${b.name}${statusTag}</option>`;
-                });
-                select.disabled = false;
-
-                if (prevVal && [...select.options].some(o => o.value === prevVal)) {
-                    select.value = prevVal;
+                branchListArray.push({ id: '', name: 'ทั้งหมด', status: 'เปิด' });
+                if (prevVal !== '' && branches.some(b => b.id === prevVal)) {
+                    const found = branches.find(b => b.id === prevVal);
+                    currentSelectedBranch = prevVal;
+                    textEl.innerText = found ? found.name : prevVal;
+                } else {
+                    currentSelectedBranch = '';
+                    textEl.innerText = 'ทั้งหมด (ทุกสาขา)';
                 }
+                branches.forEach(b => branchListArray.push(b));
+                btn.disabled = false;
+            } else if (branches && branches.length === 1) {
+                currentSelectedBranch = branches[0].id;
+                textEl.innerText = branches[0].name;
+                branchListArray.push(branches[0]);
+                btn.disabled = false;
             } else {
-                select.innerHTML = '<option value="">ไม่มีข้อมูลสาขา</option>';
-                select.disabled = true;
+                currentSelectedBranch = '';
+                textEl.innerText = 'ไม่มีข้อมูลสาขา';
+                btn.disabled = true;
             }
 
+            renderBranchDropdownList();
             isBranchInitialized = true;
         }
 
         async function loadTimeInData() {
             const startDate = document.getElementById('startDate').value;
             const endDate   = document.getElementById('endDate').value;
-            const branch    = isBranchInitialized ? document.getElementById('branchSelect').value : '';
+            const branch    = isBranchInitialized ? currentSelectedBranch : '';
 
             showLoading(true, 'กำลังโหลดข้อมูลการลงเวลา...');
             try {
                 const res = await postToSelf('getTimeInRecords', { startDate, endDate, branch });
+
+                // รอให้ฟอนต์และไอคอน Boxicons โหลดเสร็จก่อนปิดหน้า Loading
+                await document.fonts.ready;
+
                 showLoading(false);
 
                 if (res.unauthorized) {
@@ -778,6 +862,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     Swal.fire({ icon: 'error', title: 'ข้อผิดพลาด', text: res.message, confirmButtonColor: '#5B4EFA' });
                 }
             } catch (err) {
+                await document.fonts.ready;
                 showLoading(false);
                 Swal.fire({ icon: 'error', title: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้', text: err.message, confirmButtonColor: '#5B4EFA' });
             }

@@ -165,93 +165,139 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 ?>
 <!DOCTYPE html>
 <html lang="th">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>StockFlow - จัดการสาขา (Admin)</title>
-    
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Prompt -->
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Boxicons -->
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <!-- Boxicons (jsDelivr) -->
+    <link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    
+
     <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: { sans: ['Prompt', 'sans-serif'], },
-                    colors: { sidebar: '#1E1B3A', primary: '#5B4EFA', bglight: '#F4F6F9' }
+    tailwind.config = {
+        theme: {
+            extend: {
+                fontFamily: {
+                    sans: ['Prompt', 'sans-serif'],
+                },
+                colors: {
+                    sidebar: '#1E1B3A',
+                    primary: '#5B4EFA',
+                    bglight: '#F4F6F9'
                 }
             }
         }
+    }
     </script>
     <style>
-        body { font-family: 'Prompt', sans-serif; background-color: #F4F6F9; }
-        .content-area::-webkit-scrollbar { width: 6px; }
-        .content-area::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
+    body {
+        font-family: 'Prompt', sans-serif;
+        background-color: #F4F6F9;
+    }
+
+    .content-area::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .content-area::-webkit-scrollbar-thumb {
+        background-color: #cbd5e1;
+        border-radius: 4px;
+    }
     </style>
 </head>
+
 <body class="flex h-screen overflow-hidden text-gray-800 relative">
 
-    <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden md:hidden transition-opacity" onclick="toggleSidebar()"></div>
+    <!-- Loading Overlay (บังทั้งหน้าจอรวม Sidebar ระหว่างรอโหลดข้อมูลและไอคอน) -->
+    <div id="loadingOverlay"
+        class="fixed inset-0 bg-white/90 z-[60] flex flex-col items-center justify-center backdrop-blur-sm">
+        <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none"
+            viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+            </path>
+        </svg>
+        <p class="text-gray-600 font-medium" id="loadingText">กำลังโหลดข้อมูลสาขา...</p>
+    </div>
 
-    <!-- Sidebar -->
-    <aside id="sidebar" class="fixed md:relative inset-y-0 left-0 w-64 bg-sidebar text-white flex flex-col justify-between z-50 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out shrink-0">
+    <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden transition-opacity"
+        onclick="toggleSidebar()"></div>
+
+    <aside id="sidebar"
+        class="fixed lg:relative inset-y-0 left-0 w-64 sm:w-72 lg:w-64 bg-sidebar text-white flex flex-col justify-between z-50 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shrink-0 overflow-y-auto">
         <div>
-            <div class="px-6 py-6 flex items-center justify-between">
+            <div class="px-5 sm:px-6 py-5 sm:py-6 flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 bg-primary rounded-lg flex items-center justify-center shadow-lg">
+                    <div class="w-10 h-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shrink-0">
                         <i class='bx bx-package text-2xl'></i>
                     </div>
                     <div>
-                        <h1 class="text-xl font-semibold tracking-wide">StockFlow</h1>
-                        <p class="text-[10px] text-gray-400">ระบบขายและจัดการสต๊อก</p>
+                        <h1 class="text-lg sm:text-xl font-semibold tracking-wide">StockFlow</h1>
+                        <p class="text-[11px] text-gray-400">ระบบขายและจัดการสต๊อก</p>
                     </div>
                 </div>
-                <button class="md:hidden text-gray-400 hover:text-white" onclick="toggleSidebar()">
+                <button aria-label="ปิดเมนู" class="lg:hidden text-gray-400 hover:text-white p-1"
+                    onclick="toggleSidebar()">
                     <i class='bx bx-x text-3xl'></i>
                 </button>
             </div>
 
-            <!-- เมนูหลัก -->
-            <div class="px-4 mt-4">
-                <p class="text-xs text-gray-500 mb-2 px-2">เมนูหลัก</p>
+            <div class="px-3 sm:px-4 mt-2">
+                <p class="text-xs text-gray-500 mb-2 px-3">เมนูหลัก</p>
                 <nav class="space-y-1">
-                    <a href="POS.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
-                        <i class='bx bx-spreadsheet text-xl'></i>
+                    <a href="POS.php"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-spreadsheet text-xl shrink-0'></i>
                         <span class="text-sm font-medium">จุดบริการขาย (POS)</span>
                     </a>
-                    <a href="dashboard.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
-                        <i class='bx bx-pie-chart-alt-2 text-xl'></i>
+                    <a href="dashboard.php"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-pie-chart-alt-2 text-xl shrink-0'></i>
                         <span class="text-sm font-medium">Dashboard</span>
                     </a>
-                    <a href="inventory.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
-                        <i class='bx bx-cube-alt text-xl'></i>
+                    <a href="inventory.php"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-cube-alt text-xl shrink-0'></i>
                         <span class="text-sm font-medium">สต๊อกสินค้า (Inventory)</span>
                     </a>
-                    <a href="in-out.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
-                        <i class='bx bx-history text-xl'></i>
-                        <span class="text-sm font-medium leading-tight">ประวัติการขายและตัด<br>สต๊อกสินค้า</span>
+                    <a href="in-out.php"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-history text-xl shrink-0'></i>
+                        <span class="text-sm font-medium leading-tight">ประวัติการขายและตัดสต๊อกสินค้า</span>
                     </a>
-                    <a href="timein.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
-                        <i class='bx bx-time-five text-xl'></i>
+                    <a href="timein.php"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-time-five text-xl shrink-0'></i>
                         <span class="text-sm font-medium">บันทึกเข้ากะทำงาน</span>
                     </a>
 
                     <div id="adminSidebarMenu" class="hidden flex-col space-y-1">
-                        <p class="text-xs text-gray-500 mb-2 px-2 mt-4 pt-2 border-t border-white/10">สำหรับผู้ดูแลระบบ</p>
-                        
-                        <a href="managebranch.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-primary text-white shadow-lg transition">
-                            <i class='bx bx-store-alt text-xl'></i>
+                        <p class="text-xs text-gray-500 mb-2 px-3 mt-4 pt-3 border-t border-white/10">สำหรับผู้ดูแลระบบ
+                        </p>
+
+                        <a href="managetime.php"
+                            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-calendar-check text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">จัดการเข้าออกงาน (Admin)</span>
+                        </a>
+
+                        <a href="managebranch.php"
+                            class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-primary text-white shadow-lg transition">
+                            <i class='bx bx-store-alt text-xl shrink-0'></i>
                             <span class="text-sm font-medium">จัดการสาขา (Admin)</span>
                         </a>
 
-                        <a href="manageuser.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
-                            <i class='bx bx-group text-xl'></i>
+                        <a href="manageuser.php"
+                            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-group text-xl shrink-0'></i>
                             <span class="text-sm font-medium">จัดการผู้ใช้งาน (Admin)</span>
                         </a>
                     </div>
@@ -259,54 +305,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             </div>
         </div>
 
-        <div class="p-4 border-t border-white/10 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+        <div class="p-4 mt-6 border-t border-white/10 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0">
                     <i class='bx bx-user text-xl'></i>
                 </div>
-                <div>
-                    <p class="text-sm font-semibold" id="sidebarUserName">กำลังโหลด...</p>
-                    <p class="text-xs text-gray-400" id="sidebarUserRole">...</p>
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate" id="staffNameDisplay">กำลังโหลด...</p>
+                    <p class="text-xs text-gray-400 truncate" id="staffRoleDisplay">...</p>
                 </div>
             </div>
-            <a href="#" onclick="logout()" class="text-gray-400 hover:text-white transition cursor-pointer">
+            <button onclick="logout()" title="ออกจากระบบ"
+                class="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition cursor-pointer shrink-0">
                 <i class='bx bx-log-out text-xl'></i>
-            </a>
+            </button>
         </div>
     </aside>
 
     <!-- Main Content -->
     <main class="flex-1 flex flex-col h-screen w-full relative">
 
-        <div id="loadingOverlay" class="absolute inset-0 bg-white/80 z-50 flex flex-col items-center justify-center backdrop-blur-sm">
-            <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-            <p class="text-gray-600 font-medium" id="loadingText">กำลังโหลดข้อมูลสาขา...</p>
-        </div>
-        
-        <header class="bg-white px-4 md:px-8 py-4 flex items-center justify-between border-b border-gray-100 shadow-sm z-10 shrink-0">
+        <header
+            class="bg-white px-4 md:px-8 py-4 flex items-center justify-between border-b border-gray-100 shadow-sm z-10 shrink-0">
             <div class="flex items-center gap-3">
-                <button class="md:hidden text-gray-600 hover:text-primary transition flex items-center" onclick="toggleSidebar()">
+                <button class="lg:hidden text-gray-600 hover:text-primary transition flex items-center"
+                    onclick="toggleSidebar()">
                     <i class='bx bx-menu text-3xl'></i>
                 </button>
                 <h2 class="text-lg md:text-2xl font-semibold">จัดการข้อมูลสาขา</h2>
             </div>
-            
+
             <div class="flex items-center gap-2 md:gap-4">
-                <div class="text-gray-500 font-medium tracking-wide text-sm md:text-base font-mono bg-gray-100 px-3 py-1.5 rounded-lg" id="currentTime">
+                <div class="text-gray-500 font-medium tracking-wide text-sm md:text-base font-mono bg-gray-100 px-3 py-1.5 rounded-lg"
+                    id="currentTime">
                     --:--:--
                 </div>
             </div>
         </header>
 
         <div class="p-4 md:p-8 content-area overflow-y-auto">
-            
+
             <!-- Tools Bar -->
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 md:p-6 mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div
+                class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 md:p-6 mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div class="relative w-full sm:w-64 flex items-center">
                     <i class='bx bx-search absolute left-3 text-gray-400 text-lg pointer-events-none'></i>
-                    <input type="text" id="searchInput" onkeyup="searchBranch()" class="w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary outline-none text-sm shadow-sm" placeholder="ค้นหารหัส หรือ ชื่อสาขา...">
+                    <input type="text" id="searchInput" onkeyup="searchBranch()"
+                        class="w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary outline-none text-sm shadow-sm"
+                        placeholder="ค้นหารหัส หรือ ชื่อสาขา...">
                 </div>
-                <button onclick="openAddModal()" class="w-full sm:w-auto bg-primary hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg font-medium shadow-sm transition flex items-center justify-center gap-2 whitespace-nowrap">
+                <button onclick="openAddModal()"
+                    class="w-full sm:w-auto bg-primary hover:bg-indigo-700 text-white px-5 py-1.5 rounded-lg font-medium shadow-sm transition flex items-center justify-center gap-2 whitespace-nowrap">
                     <i class='bx bx-plus-circle text-lg'></i> เพิ่มสาขาใหม่
                 </button>
             </div>
@@ -338,221 +387,247 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     </main>
 
     <!-- Modal (Add / Edit) -->
-    <div id="branchModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 backdrop-blur-sm transition-opacity opacity-0">
-        <div class="bg-white rounded-2xl shadow-2xl w-[90%] max-w-md overflow-hidden transform scale-95 transition-transform flex flex-col" id="branchModalContent">
+    <div id="branchModal"
+        class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 backdrop-blur-sm transition-opacity opacity-0">
+        <div class="bg-white rounded-2xl shadow-2xl w-[90%] max-w-md overflow-hidden transform scale-95 transition-transform flex flex-col"
+            id="branchModalContent">
             <div class="bg-gray-50 p-5 border-b flex justify-between items-center shrink-0">
                 <h3 class="font-bold text-gray-800 text-lg flex items-center gap-2" id="modalTitle">
                     <i class='bx bx-plus-circle text-primary text-xl'></i> เพิ่มสาขาใหม่
                 </h3>
-                <button onclick="closeModal('branchModal')" class="text-gray-400 hover:text-gray-600 text-2xl"><i class='bx bx-x'></i></button>
+                <button onclick="closeModal('branchModal')" class="text-gray-400 hover:text-gray-600 text-2xl"><i
+                        class='bx bx-x'></i></button>
             </div>
             <div class="p-6 space-y-4">
                 <input type="hidden" id="oldCode">
                 <input type="hidden" id="actionType" value="add">
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">รหัสสาขา <span class="text-red-500">*</span></label>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">รหัสสาขา <span
+                            class="text-red-500">*</span></label>
                     <div class="flex gap-2">
-                        <input type="text" id="branchCode" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-primary outline-none transition uppercase" placeholder="เช่น B-001">
-                        <button type="button" onclick="autoGenCode()" class="bg-gray-100 hover:bg-gray-200 text-gray-600 px-3 rounded-lg border border-gray-300 transition text-sm flex items-center whitespace-nowrap" title="สุ่มรหัสถัดไป">
+                        <input type="text" id="branchCode"
+                            class="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-primary outline-none transition uppercase"
+                            placeholder="เช่น B-001">
+                        <button type="button" onclick="autoGenCode()"
+                            class="bg-gray-100 hover:bg-gray-200 text-gray-600 px-3 rounded-lg border border-gray-300 transition text-sm flex items-center whitespace-nowrap"
+                            title="สุ่มรหัสถัดไป">
                             <i class='bx bx-refresh text-xl mr-1'></i> Auto
                         </button>
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อสาขา <span class="text-red-500">*</span></label>
-                    <input type="text" id="branchName" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-primary outline-none transition" placeholder="ระบุชื่อสาขา">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">ชื่อสาขา <span
+                            class="text-red-500">*</span></label>
+                    <input type="text" id="branchName"
+                        class="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-primary outline-none transition"
+                        placeholder="ระบุชื่อสาขา">
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ <span class="text-red-500">*</span></label>
-                    <select id="branchStatus" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-primary outline-none transition">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ <span
+                            class="text-red-500">*</span></label>
+                    <select id="branchStatus"
+                        class="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-primary outline-none transition">
                         <option value="เปิด">เปิดใช้งาน</option>
                         <option value="ปิด">ปิดสาขา</option>
                     </select>
                 </div>
             </div>
             <div class="p-5 border-t bg-gray-50 flex gap-3 shrink-0">
-                <button onclick="closeModal('branchModal')" class="flex-1 px-4 py-2.5 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg font-medium transition shadow-sm">ยกเลิก</button>
-                <button onclick="saveBranch()" class="flex-1 px-4 py-2.5 bg-primary hover:bg-indigo-700 text-white rounded-lg font-medium transition shadow-sm">บันทึกข้อมูล</button>
+                <button onclick="closeModal('branchModal')"
+                    class="flex-1 px-4 py-2.5 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg font-medium transition shadow-sm">ยกเลิก</button>
+                <button onclick="saveBranch()"
+                    class="flex-1 px-4 py-2.5 bg-primary hover:bg-indigo-700 text-white rounded-lg font-medium transition shadow-sm">บันทึกข้อมูล</button>
             </div>
         </div>
     </div>
 
     <!-- Scripts -->
     <script>
-        let currentUserSession = null;
-        let branchesData = [];
+    let currentUserSession = null;
+    let branchesData = [];
 
-        // ฟังก์ชันส่ง Request ไปยัง managebranch.php เอง
-        async function postToSelf(action, params = {}) {
-            const formData = new URLSearchParams();
-            formData.append('action', action);
-            for (const key in params) {
-                formData.append(key, params[key]);
-            }
-
-            const response = await fetch('managebranch.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: formData
-            });
-
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-            return await response.json();
+    // ฟังก์ชันส่ง Request ไปยัง managebranch.php เอง
+    async function postToSelf(action, params = {}) {
+        const formData = new URLSearchParams();
+        formData.append('action', action);
+        for (const key in params) {
+            formData.append(key, params[key]);
         }
 
-        function showLoginRequiredAlert() {
-            setLoading(false);
-            Swal.fire({
-                icon: 'warning',
-                title: 'กรุณาเข้าสู่ระบบ',
-                text: 'คุณต้องเข้าสู่ระบบก่อนใช้งานหน้านี้',
-                confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
-                allowOutsideClick: false
-            }).then((result) => {
-                if (result.isConfirmed) { window.location.href = "index.php"; }
-            });
-        }
-
-        function showSessionExpiredAlert() {
-            setLoading(false);
-            Swal.fire({
-                icon: 'info',
-                title: 'เซสชั่นหมดอายุ',
-                text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
-                confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
-                allowOutsideClick: false
-            }).then((result) => {
-                if (result.isConfirmed) { window.location.href = "index.php"; }
-            });
-        }
-
-        function checkSession() {
-            const sessionStr = localStorage.getItem('clinicSession');
-            if (!sessionStr) {
-                showLoginRequiredAlert();
-                return false;
-            }
-            
-            const session = JSON.parse(sessionStr);
-            if (new Date().getTime() > session.expiry) {
-                localStorage.removeItem('clinicSession');
-                showSessionExpiredAlert();
-                return false;
-            }
-            
-            currentUserSession = session.user;
-            
-            if (currentUserSession.role !== 'admin' && currentUserSession.role !== 'superadmin') {
-                setLoading(false);
-                Swal.fire({
-                    icon: 'error',
-                    title: 'ปฏิเสธการเข้าถึง',
-                    text: 'คุณไม่มีสิทธิ์เข้าถึงหน้านี้ (เฉพาะผู้ดูแลระบบ)',
-                    confirmButtonText: 'กลับไปหน้าหลัก',
-                    allowOutsideClick: false
-                }).then(() => {
-                    window.location.href = "POS.php";
-                });
-                return false;
-            }
-
-            const adminMenu = document.getElementById('adminSidebarMenu');
-            if (adminMenu) {
-                adminMenu.classList.remove('hidden');
-                adminMenu.classList.add('flex');
-            }
-
-            document.getElementById('sidebarUserName').innerText = currentUserSession.name;
-            document.getElementById('sidebarUserRole').innerText = currentUserSession.role.toUpperCase();
-            return true;
-        }
-
-        function logout() {
-            localStorage.removeItem('clinicSession');
-            window.location.href = "index.php";
-        }
-
-        function toggleSidebar() {
-            document.getElementById('sidebar').classList.toggle('-translate-x-full');
-            document.getElementById('sidebarOverlay').classList.toggle('hidden');
-        }
-
-        setInterval(() => {
-            const timeEl = document.getElementById('currentTime');
-            if (timeEl) timeEl.innerText = new Date().toLocaleTimeString('th-TH');
-        }, 1000);
-
-        function setLoading(isLoading, text = 'กำลังโหลด...') {
-            const overlay = document.getElementById('loadingOverlay');
-            if (document.getElementById('loadingText')) document.getElementById('loadingText').innerText = text;
-            if (isLoading) {
-                overlay.classList.remove('hidden');
-                overlay.classList.add('flex');
-            } else {
-                overlay.classList.add('hidden');
-                overlay.classList.remove('flex');
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            if (!checkSession()) return;
-            document.getElementById('currentTime').innerText = new Date().toLocaleTimeString('th-TH');
-            setInterval(checkSession, 60000); 
-            loadBranches();
+        const response = await fetch('managebranch.php', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded'
+            },
+            body: formData
         });
 
-        async function loadBranches() {
-            setLoading(true, 'กำลังโหลดข้อมูลสาขา...');
-            try {
-                const res = await postToSelf('getManageBranches');
-                if (res.success) {
-                    branchesData = res.data || [];
-                    renderTable();
-                } else {
-                    Swal.fire('ข้อผิดพลาด', res.message, 'error');
-                }
-            } catch (err) {
-                Swal.fire('ข้อผิดพลาด', err.message, 'error');
-            } finally {
-                setLoading(false);
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return await response.json();
+    }
+
+    function showLoginRequiredAlert() {
+        setLoading(false);
+        Swal.fire({
+            icon: 'warning',
+            title: 'กรุณาเข้าสู่ระบบ',
+            text: 'คุณต้องเข้าสู่ระบบก่อนใช้งานหน้านี้',
+            confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
+            allowOutsideClick: false
+        }).then((result) => {
+            if (result.isConfirmed) {
+                window.location.href = "index.php";
             }
+        });
+    }
+
+    function showSessionExpiredAlert() {
+        setLoading(false);
+        Swal.fire({
+            icon: 'info',
+            title: 'เซสชั่นหมดอายุ',
+            text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
+            confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
+            allowOutsideClick: false
+        }).then((result) => {
+            if (result.isConfirmed) {
+                window.location.href = "index.php";
+            }
+        });
+    }
+
+    function checkSession() {
+        const sessionStr = localStorage.getItem('clinicSession');
+        if (!sessionStr) {
+            showLoginRequiredAlert();
+            return false;
         }
 
-        function renderTable() {
-            const tbody = document.getElementById('branchTableBody');
-            const emptyState = document.getElementById('emptyState');
-            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
-            tbody.innerHTML = '';
+        const session = JSON.parse(sessionStr);
+        if (new Date().getTime() > session.expiry) {
+            localStorage.removeItem('clinicSession');
+            showSessionExpiredAlert();
+            return false;
+        }
 
-            const filtered = branchesData.filter(b => 
-                b.code.toLowerCase().includes(searchTerm) || 
-                b.name.toLowerCase().includes(searchTerm)
-            );
+        currentUserSession = session.user;
 
-            if (filtered.length === 0) {
-                emptyState.classList.remove('hidden');
-                emptyState.classList.add('flex');
+        if (currentUserSession.role !== 'admin' && currentUserSession.role !== 'superadmin') {
+            setLoading(false);
+            Swal.fire({
+                icon: 'error',
+                title: 'ปฏิเสธการเข้าถึง',
+                text: 'คุณไม่มีสิทธิ์เข้าถึงหน้านี้ (เฉพาะผู้ดูแลระบบ)',
+                confirmButtonText: 'กลับไปหน้าหลัก',
+                allowOutsideClick: false
+            }).then(() => {
+                window.location.href = "POS.php";
+            });
+            return false;
+        }
+
+        const adminMenu = document.getElementById('adminSidebarMenu');
+        if (adminMenu) {
+            adminMenu.classList.remove('hidden');
+            adminMenu.classList.add('flex');
+        }
+
+        const staffNameEl = document.getElementById('staffNameDisplay');
+        const staffRoleEl = document.getElementById('staffRoleDisplay');
+        if (staffNameEl) staffNameEl.innerText = currentUserSession.name;
+        if (staffRoleEl) staffRoleEl.innerText = currentUserSession.role.toUpperCase();
+
+        return true;
+    }
+
+    function logout() {
+        localStorage.removeItem('clinicSession');
+        window.location.href = "index.php";
+    }
+
+    function toggleSidebar() {
+        document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        document.getElementById('sidebarOverlay').classList.toggle('hidden');
+    }
+
+    setInterval(() => {
+        const timeEl = document.getElementById('currentTime');
+        if (timeEl) timeEl.innerText = new Date().toLocaleTimeString('th-TH');
+    }, 1000);
+
+    function setLoading(isLoading, text = 'กำลังโหลด...') {
+        const overlay = document.getElementById('loadingOverlay');
+        if (document.getElementById('loadingText')) document.getElementById('loadingText').innerText = text;
+        if (isLoading) {
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        } else {
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (!checkSession()) return;
+        document.getElementById('currentTime').innerText = new Date().toLocaleTimeString('th-TH');
+        setInterval(checkSession, 60000);
+        loadBranches();
+    });
+
+    async function loadBranches() {
+        setLoading(true, 'กำลังโหลดข้อมูลสาขา...');
+        try {
+            const res = await postToSelf('getManageBranches');
+            if (res.success) {
+                branchesData = res.data || [];
+                renderTable();
             } else {
-                emptyState.classList.add('hidden');
-                emptyState.classList.remove('flex');
+                Swal.fire('ข้อผิดพลาด', res.message, 'error');
+            }
+        } catch (err) {
+            Swal.fire('ข้อผิดพลาด', err.message, 'error');
+        } finally {
+            // รอให้ฟอนต์และไอคอนโหลดเสร็จก่อนปิดหน้า Loading
+            await document.fonts.ready;
+            setLoading(false);
+        }
+    }
 
-                filtered.forEach(branch => {
-                    const isClosed = (branch.status === 'ปิด');
-                    const statusBadge = isClosed 
-                        ? `<span class="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-semibold flex items-center justify-center gap-1 border border-red-200 w-24 mx-auto"><i class='bx bx-store-alt opacity-50'></i> ปิด</span>`
-                        : `<span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-semibold flex items-center justify-center gap-1 border border-green-200 w-24 mx-auto"><i class='bx bx-check'></i> เปิด</span>`;
-                    
-                    const toggleIcon = isClosed ? 'bx-toggle-left text-gray-400' : 'bx-toggle-right text-green-500';
-                    const toggleTitle = isClosed ? 'คลิกเพื่อเปิดสาขา' : 'คลิกเพื่อปิดสาขา';
+    function renderTable() {
+        const tbody = document.getElementById('branchTableBody');
+        const emptyState = document.getElementById('emptyState');
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+        tbody.innerHTML = '';
 
-                    const tr = document.createElement('tr');
-                    tr.className = "hover:bg-gray-50 transition-colors duration-150";
-                    tr.innerHTML = `
+        const filtered = branchesData.filter(b =>
+            b.code.toLowerCase().includes(searchTerm) ||
+            b.name.toLowerCase().includes(searchTerm)
+        );
+
+        if (filtered.length === 0) {
+            emptyState.classList.remove('hidden');
+            emptyState.classList.add('flex');
+        } else {
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            filtered.forEach(branch => {
+                const isClosed = (branch.status === 'ปิด');
+                const statusBadge = isClosed ?
+                    `<span class="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-semibold flex items-center justify-center gap-1 border border-red-200 w-24 mx-auto"><i class='bx bx-store-alt opacity-50'></i> ปิด</span>` :
+                    `<span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-semibold flex items-center justify-center gap-1 border border-green-200 w-24 mx-auto"><i class='bx bx-check'></i> เปิด</span>`;
+
+                const toggleIcon = isClosed ? 'bx-toggle-left text-gray-400' : 'bx-toggle-right text-green-500';
+                const toggleTitle = isClosed ? 'คลิกเพื่อเปิดสาขา' : 'คลิกเพื่อปิดสาขา';
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-50 transition-colors duration-150";
+                tr.innerHTML = `
                         <td class="py-4 px-6 font-mono text-primary font-semibold">${branch.code}</td>
                         <td class="py-4 px-6 text-gray-800 font-medium">${branch.name}</td>
                         <td class="py-4 px-6 text-center">${statusBadge}</td>
@@ -571,163 +646,195 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             </div>
                         </td>
                     `;
-                    tbody.appendChild(tr);
+                tbody.appendChild(tr);
+            });
+        }
+    }
+
+    function searchBranch() {
+        renderTable();
+    }
+
+    function openModal(id) {
+        const modal = document.getElementById(id);
+        const content = document.getElementById(id + 'Content');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            content.classList.remove('scale-95');
+            content.classList.add('scale-100');
+        }, 10);
+    }
+
+    function closeModal(id) {
+        const modal = document.getElementById(id);
+        const content = document.getElementById(id + 'Content');
+        modal.classList.add('opacity-0');
+        content.classList.remove('scale-100');
+        content.classList.add('scale-95');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }, 300);
+    }
+
+    function openAddModal() {
+        document.getElementById('actionType').value = 'add';
+        document.getElementById('modalTitle').innerHTML =
+            "<i class='bx bx-plus-circle text-primary text-xl'></i> เพิ่มสาขาใหม่";
+        document.getElementById('branchCode').value = '';
+        document.getElementById('branchName').value = '';
+        document.getElementById('branchStatus').value = 'เปิด';
+        document.getElementById('oldCode').value = '';
+
+        autoGenCode();
+        openModal('branchModal');
+    }
+
+    function openEditModal(code, name, status) {
+        document.getElementById('actionType').value = 'edit';
+        document.getElementById('modalTitle').innerHTML = "<i class='bx bx-edit text-primary text-xl'></i> แก้ไขสาขา";
+        document.getElementById('branchCode').value = code;
+        document.getElementById('oldCode').value = code;
+        document.getElementById('branchName').value = name;
+        document.getElementById('branchStatus').value = status;
+        openModal('branchModal');
+    }
+
+    function autoGenCode() {
+        let maxNum = 0;
+        branchesData.forEach(b => {
+            const c = b.code.toUpperCase();
+            if (c.startsWith('B-')) {
+                const numPart = parseInt(c.substring(2), 10);
+                if (!isNaN(numPart) && numPart > maxNum) maxNum = numPart;
+            } else if (c.startsWith('B')) {
+                const numPart = parseInt(c.substring(1), 10);
+                if (!isNaN(numPart) && numPart > maxNum) maxNum = numPart;
+            }
+        });
+        const nextNum = maxNum + 1;
+        document.getElementById('branchCode').value = 'B-' + String(nextNum).padStart(3, '0');
+    }
+
+    async function saveBranch() {
+        const actionType = document.getElementById('actionType').value;
+        const code = document.getElementById('branchCode').value.trim();
+        const oldCode = document.getElementById('oldCode').value.trim();
+        const name = document.getElementById('branchName').value.trim();
+        const status = document.getElementById('branchStatus').value;
+
+        if (!code || !name) {
+            return Swal.fire('ข้อมูลไม่ครบ', 'กรุณากรอกรหัสสาขาและชื่อสาขา', 'warning');
+        }
+
+        closeModal('branchModal');
+        setLoading(true, 'กำลังบันทึกข้อมูล...');
+
+        const backendAction = actionType === 'add' ? 'addBranchAdmin' : 'updateBranchAdmin';
+
+        try {
+            const res = await postToSelf(backendAction, {
+                code,
+                oldCode,
+                name,
+                status
+            });
+            if (res.success) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'สำเร็จ',
+                    text: res.message,
+                    timer: 1500,
+                    showConfirmButton: false
                 });
-            }
-        }
-
-        function searchBranch() { renderTable(); }
-
-        function openModal(id) {
-            const modal = document.getElementById(id);
-            const content = document.getElementById(id + 'Content');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            setTimeout(() => {
-                modal.classList.remove('opacity-0');
-                content.classList.remove('scale-95');
-                content.classList.add('scale-100');
-            }, 10);
-        }
-
-        function closeModal(id) {
-            const modal = document.getElementById(id);
-            const content = document.getElementById(id + 'Content');
-            modal.classList.add('opacity-0');
-            content.classList.remove('scale-100');
-            content.classList.add('scale-95');
-            setTimeout(() => {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-            }, 300);
-        }
-
-        function openAddModal() {
-            document.getElementById('actionType').value = 'add';
-            document.getElementById('modalTitle').innerHTML = "<i class='bx bx-plus-circle text-primary text-xl'></i> เพิ่มสาขาใหม่";
-            document.getElementById('branchCode').value = '';
-            document.getElementById('branchName').value = '';
-            document.getElementById('branchStatus').value = 'เปิด';
-            document.getElementById('oldCode').value = '';
-            
-            autoGenCode(); 
-            openModal('branchModal');
-        }
-
-        function openEditModal(code, name, status) {
-            document.getElementById('actionType').value = 'edit';
-            document.getElementById('modalTitle').innerHTML = "<i class='bx bx-edit text-primary text-xl'></i> แก้ไขสาขา";
-            document.getElementById('branchCode').value = code;
-            document.getElementById('oldCode').value = code;
-            document.getElementById('branchName').value = name;
-            document.getElementById('branchStatus').value = status;
-            openModal('branchModal');
-        }
-
-        function autoGenCode() {
-            let maxNum = 0;
-            branchesData.forEach(b => {
-                const c = b.code.toUpperCase();
-                if(c.startsWith('B-')) {
-                    const numPart = parseInt(c.substring(2), 10);
-                    if(!isNaN(numPart) && numPart > maxNum) maxNum = numPart;
-                } else if(c.startsWith('B')) {
-                    const numPart = parseInt(c.substring(1), 10);
-                    if(!isNaN(numPart) && numPart > maxNum) maxNum = numPart;
-                }
-            });
-            const nextNum = maxNum + 1;
-            document.getElementById('branchCode').value = 'B-' + String(nextNum).padStart(3, '0');
-        }
-
-        async function saveBranch() {
-            const actionType = document.getElementById('actionType').value;
-            const code = document.getElementById('branchCode').value.trim();
-            const oldCode = document.getElementById('oldCode').value.trim();
-            const name = document.getElementById('branchName').value.trim();
-            const status = document.getElementById('branchStatus').value;
-
-            if (!code || !name) {
-                return Swal.fire('ข้อมูลไม่ครบ', 'กรุณากรอกรหัสสาขาและชื่อสาขา', 'warning');
-            }
-
-            closeModal('branchModal');
-            setLoading(true, 'กำลังบันทึกข้อมูล...');
-
-            const backendAction = actionType === 'add' ? 'addBranchAdmin' : 'updateBranchAdmin';
-
-            try {
-                const res = await postToSelf(backendAction, { code, oldCode, name, status });
-                if (res.success) {
-                    Swal.fire({icon: 'success', title: 'สำเร็จ', text: res.message, timer: 1500, showConfirmButton: false});
-                    loadBranches();
-                } else {
-                    setLoading(false);
-                    Swal.fire('ข้อผิดพลาด', res.message, 'error');
-                }
-            } catch (err) {
+                loadBranches();
+            } else {
                 setLoading(false);
-                Swal.fire('ข้อผิดพลาด', err.message, 'error');
+                Swal.fire('ข้อผิดพลาด', res.message, 'error');
             }
+        } catch (err) {
+            setLoading(false);
+            Swal.fire('ข้อผิดพลาด', err.message, 'error');
         }
+    }
 
-        function toggleStatus(code, name, newStatus) {
-            Swal.fire({
-                title: `ยืนยันการ${newStatus}สาขา?`,
-                text: `คุณต้องการ${newStatus}บริการสาขา: ${name} ใช่หรือไม่`,
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonColor: newStatus === 'เปิด' ? '#10b981' : '#ef4444',
-                confirmButtonText: `ใช่, ${newStatus}เลย`,
-                cancelButtonText: 'ยกเลิก'
-            }).then(async (result) => {
-                if (result.isConfirmed) {
-                    setLoading(true, 'กำลังอัปเดตสถานะ...');
-                    try {
-                        const res = await postToSelf('toggleBranchStatusBE', { code, newStatus });
-                        if (res.success) {
-                            Swal.fire({icon: 'success', title: 'สำเร็จ', text: res.message, timer: 1500, showConfirmButton: false});
-                            loadBranches();
-                        } else {
-                            setLoading(false);
-                            Swal.fire('ข้อผิดพลาด', res.message, 'error');
-                        }
-                    } catch (err) {
+    function toggleStatus(code, name, newStatus) {
+        Swal.fire({
+            title: `ยืนยันการ${newStatus}สาขา?`,
+            text: `คุณต้องการ${newStatus}บริการสาขา: ${name} ใช่หรือไม่`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: newStatus === 'เปิด' ? '#10b981' : '#ef4444',
+            confirmButtonText: `ใช่, ${newStatus}เลย`,
+            cancelButtonText: 'ยกเลิก'
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                setLoading(true, 'กำลังอัปเดตสถานะ...');
+                try {
+                    const res = await postToSelf('toggleBranchStatusBE', {
+                        code,
+                        newStatus
+                    });
+                    if (res.success) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'สำเร็จ',
+                            text: res.message,
+                            timer: 1500,
+                            showConfirmButton: false
+                        });
+                        loadBranches();
+                    } else {
                         setLoading(false);
-                        Swal.fire('ข้อผิดพลาด', err.message, 'error');
+                        Swal.fire('ข้อผิดพลาด', res.message, 'error');
                     }
+                } catch (err) {
+                    setLoading(false);
+                    Swal.fire('ข้อผิดพลาด', err.message, 'error');
                 }
-            });
-        }
+            }
+        });
+    }
 
-        function confirmDelete(code, name) {
-            Swal.fire({
-                title: 'ยืนยันการลบสาขา?',
-                html: `คุณแน่ใจหรือไม่ที่จะลบสาขา <b>${name}</b>?<br><span class="text-sm text-red-500">การกระทำนี้ไม่สามารถย้อนกลับได้</span>`,
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#ef4444',
-                confirmButtonText: 'ยืนยันลบ',
-                cancelButtonText: 'ยกเลิก'
-            }).then(async (result) => {
-                if (result.isConfirmed) {
-                    setLoading(true, 'กำลังลบสาขา...');
-                    try {
-                        const res = await postToSelf('deleteBranchAdmin', { code });
-                        if (res.success) {
-                            Swal.fire({icon: 'success', title: 'ลบสำเร็จ', text: res.message, timer: 1500, showConfirmButton: false});
-                            loadBranches();
-                        } else {
-                            setLoading(false);
-                            Swal.fire('ข้อผิดพลาด', res.message, 'error');
-                        }
-                    } catch (err) {
+    function confirmDelete(code, name) {
+        Swal.fire({
+            title: 'ยืนยันการลบสาขา?',
+            html: `คุณแน่ใจหรือไม่ที่จะลบสาขา <b>${name}</b>?<br><span class="text-sm text-red-500">การกระทำนี้ไม่สามารถย้อนกลับได้</span>`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            confirmButtonText: 'ยืนยันลบ',
+            cancelButtonText: 'ยกเลิก'
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                setLoading(true, 'กำลังลบสาขา...');
+                try {
+                    const res = await postToSelf('deleteBranchAdmin', {
+                        code
+                    });
+                    if (res.success) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'ลบสำเร็จ',
+                            text: res.message,
+                            timer: 1500,
+                            showConfirmButton: false
+                        });
+                        loadBranches();
+                    } else {
                         setLoading(false);
-                        Swal.fire('ข้อผิดพลาด', err.message, 'error');
+                        Swal.fire('ข้อผิดพลาด', res.message, 'error');
                     }
+                } catch (err) {
+                    setLoading(false);
+                    Swal.fire('ข้อผิดพลาด', err.message, 'error');
                 }
-            });
-        }
+            }
+        });
+    }
     </script>
 </body>
+
 </html>

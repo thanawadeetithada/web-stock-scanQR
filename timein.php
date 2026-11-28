@@ -4,95 +4,165 @@ date_default_timezone_set('Asia/Bangkok');
 require_once 'db.php';
 
 // ================= BACKEND API (รับค่า POST จากหน้า timein.php เอง) =================
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'upload_timein') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     header('Content-Type: application/json; charset=utf-8');
+    $action = $_POST['action'];
 
-    $base64Image = $_POST['base64'] ?? '';
-    $userId      = trim($_POST['userId'] ?? ($_SESSION['userId'] ?? '-'));
-    $userName    = trim($_POST['name'] ?? ($_SESSION['name'] ?? '-'));
+    // 1. ดึงรายชื่อสาขาตามสิทธิ์ผู้ใช้งานสำหรับ Dropdown
+    if ($action === 'get_branches') {
+        try {
+            $userId   = trim($_POST['userId'] ?? ($_SESSION['userId'] ?? ''));
+            $username = trim($_POST['username'] ?? ($_SESSION['username'] ?? ''));
+            $fullName = trim($_POST['name'] ?? ($_SESSION['name'] ?? ''));
 
-    if ($base64Image === '') {
-        echo json_encode(['success' => false, 'message' => 'ไม่พบข้อมูลรูปภาพ']);
-        exit;
+            $allowedBranches = [];
+            $role = strtolower(trim($_POST['role'] ?? ($_SESSION['role'] ?? '')));
+
+            $stmtUser = $conn->prepare("SELECT userrole, branches FROM users WHERE user_code = ? OR LOWER(username) = LOWER(?) OR LOWER(full_name) = LOWER(?) LIMIT 1");
+            if ($stmtUser) {
+                $stmtUser->bind_param("sss", $userId, $username, $fullName);
+                $stmtUser->execute();
+                $resUser = $stmtUser->get_result();
+                if ($uRow = $resUser->fetch_assoc()) {
+                    if (!empty($uRow['userrole'])) {
+                        $role = strtolower(trim($uRow['userrole']));
+                    }
+                    $branchStr = trim((string)($uRow['branches'] ?? ''));
+                    if ($branchStr !== '') {
+                        $allowedBranches = array_map('trim', explode(',', $branchStr));
+                    }
+                }
+                $stmtUser->close();
+            }
+
+            $branches = [];
+            $resBranch = $conn->query("SELECT branch_id, branch_name, status FROM branches ORDER BY branch_id ASC");
+            if ($resBranch) {
+                while ($b = $resBranch->fetch_assoc()) {
+                    $bId     = trim((string)($b['branch_id'] ?? ''));
+                    $bName   = trim((string)($b['branch_name'] ?? $bId));
+                    $bStatus = trim((string)($b['status'] ?? 'เปิด'));
+                    if ($bId === '') continue;
+
+                    if (($role === 'superadmin' || in_array($bId, $allowedBranches, true)) && $bStatus !== 'ปิด') {
+                        $branches[] = [
+                            'id'     => $bId,
+                            'name'   => $bName,
+                            'status' => $bStatus
+                        ];
+                    }
+                }
+            }
+
+            echo json_encode(['success' => true, 'data' => $branches]);
+            exit;
+        } catch (Exception $e) {
+            echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+            exit;
+        }
     }
 
-    try {
-        // 1. สร้างตาราง time_in อัตโนมัติหากยังไม่มีในฐานข้อมูล
-        $createTableSql = "
-            CREATE TABLE IF NOT EXISTS `time_in` (
-                `id` int(11) NOT NULL AUTO_INCREMENT,
-                `recorded_at` datetime NOT NULL,
-                `work_date` date NOT NULL,
-                `work_time` time NOT NULL,
-                `user_code` varchar(100) NOT NULL,
-                `full_name` varchar(200) NOT NULL,
-                `image_url` varchar(255) NOT NULL,
-                PRIMARY KEY (`id`)
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-        ";
-        if (!$conn->query($createTableSql)) {
-            throw new Exception("ไม่สามารถเตรียมตารางข้อมูลได้: " . $conn->error);
+    // 2. บันทึกเวลาเข้ากะและรูปภาพ
+    if ($action === 'upload_timein') {
+        $base64Image = $_POST['base64'] ?? '';
+        $userId      = trim($_POST['userId'] ?? ($_SESSION['userId'] ?? '-'));
+        $userName    = trim($_POST['name'] ?? ($_SESSION['name'] ?? '-'));
+        $branchId    = trim($_POST['branch'] ?? '');
+
+        if ($base64Image === '') {
+            echo json_encode(['success' => false, 'message' => 'ไม่พบข้อมูลรูปภาพ']);
+            exit;
         }
 
-        // 2. เตรียมโฟลเดอร์เก็บรูปภาพ uploads/timein/
-        $uploadDir = __DIR__ . '/uploads/timein/';
-        if (!is_dir($uploadDir)) {
-            if (!mkdir($uploadDir, 0755, true)) {
-                throw new Exception("ไม่สามารถสร้างโฟลเดอร์เก็บรูปภาพได้");
+        try {
+            // สร้างตาราง time_in อัตโนมัติหากยังไม่มีในฐานข้อมูล
+            $createTableSql = "
+                CREATE TABLE IF NOT EXISTS `time_in` (
+                    `id` int(11) NOT NULL AUTO_INCREMENT,
+                    `recorded_at` datetime NOT NULL,
+                    `work_date` date NOT NULL,
+                    `work_time` time NOT NULL,
+                    `user_code` varchar(100) NOT NULL,
+                    `full_name` varchar(200) NOT NULL,
+                    `branch_id` varchar(100) DEFAULT NULL,
+                    `image_url` varchar(255) NOT NULL,
+                    PRIMARY KEY (`id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ";
+            if (!$conn->query($createTableSql)) {
+                throw new Exception("ไม่สามารถเตรียมตารางข้อมูลได้: " . $conn->error);
             }
-        }
 
-        // ถอดรหัส Base64 เป็นไฟล์รูปภาพ
-        $binaryData = base64_decode($base64Image);
-        if ($binaryData === false) {
-            throw new Exception("ข้อมูลรูปภาพไม่ถูกต้อง");
-        }
+            // เพิ่มคอลัมน์ branch_id อัตโนมัติหากเป็นตารางเดิมที่ยังไม่มีคอลัมน์นี้
+            $colCheck = $conn->query("SHOW COLUMNS FROM `time_in` LIKE 'branch_id'");
+            if ($colCheck && $colCheck->num_rows === 0) {
+                $conn->query("ALTER TABLE `time_in` ADD COLUMN `branch_id` varchar(100) DEFAULT NULL AFTER `full_name`");
+            }
 
-        $safeUserCode   = preg_replace('/[^a-zA-Z0-9_-]/', '', $userId ?: 'USR');
-        $finalFileName  = 'TimeIn_' . $safeUserCode . '_' . date('Ymd_His') . '_' . mt_rand(100, 999) . '.jpg';
-        $targetFilePath = $uploadDir . $finalFileName;
-        $relativeUrl    = 'uploads/timein/' . $finalFileName;
+            // เตรียมโฟลเดอร์เก็บรูปภาพ uploads/timein/
+            $uploadDir = __DIR__ . '/uploads/timein/';
+            if (!is_dir($uploadDir)) {
+                if (!mkdir($uploadDir, 0755, true)) {
+                    throw new Exception("ไม่สามารถสร้างโฟลเดอร์เก็บรูปภาพได้");
+                }
+            }
 
-        if (file_put_contents($targetFilePath, $binaryData) === false) {
-            throw new Exception("ไม่สามารถบันทึกรูปภาพลงเซิร์ฟเวอร์ได้");
-        }
+            // ถอดรหัส Base64 เป็นไฟล์รูปภาพ
+            $binaryData = base64_decode($base64Image);
+            if ($binaryData === false) {
+                throw new Exception("ข้อมูลรูปภาพไม่ถูกต้อง");
+            }
 
-        // 3. บันทึกข้อมูลลงตาราง time_in
-        $nowDatetime = date('Y-m-d H:i:s');
-        $workDate    = date('Y-m-d');
-        $workTime    = date('H:i:s');
-        $saveUserId  = $userId !== '' ? $userId : '-';
-        $saveName    = $userName !== '' ? $userName : '-';
+            $safeUserCode   = preg_replace('/[^a-zA-Z0-9_-]/', '', $userId ?: 'USR');
+            $finalFileName  = 'TimeIn_' . $safeUserCode . '_' . date('Ymd_His') . '_' . mt_rand(100, 999) . '.jpg';
+            $targetFilePath = $uploadDir . $finalFileName;
+            $relativeUrl    = 'uploads/timein/' . $finalFileName;
 
-        $stmt = $conn->prepare("
-            INSERT INTO time_in (recorded_at, work_date, work_time, user_code, full_name, image_url)
-            VALUES (?, ?, ?, ?, ?, ?)
-        ");
-        if (!$stmt) {
-            throw new Exception("เกิดข้อผิดพลาดในการเตรียม SQL: " . $conn->error);
-        }
+            if (file_put_contents($targetFilePath, $binaryData) === false) {
+                throw new Exception("ไม่สามารถบันทึกรูปภาพลงเซิร์ฟเวอร์ได้");
+            }
 
-        $stmt->bind_param("ssssss", $nowDatetime, $workDate, $workTime, $saveUserId, $saveName, $relativeUrl);
-        if ($stmt->execute()) {
-            $stmt->close();
+            // บันทึกข้อมูลลงตาราง time_in
+            $nowDatetime = date('Y-m-d H:i:s');
+            $workDate    = date('Y-m-d');
+            $workTime    = date('H:i:s');
+            $saveUserId  = $userId !== '' ? $userId : '-';
+            $saveName    = $userName !== '' ? $userName : '-';
+            $saveBranch  = $branchId !== '' ? $branchId : null;
+
+            $stmt = $conn->prepare("
+                INSERT INTO time_in (recorded_at, work_date, work_time, user_code, full_name, branch_id, image_url)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            ");
+            if (!$stmt) {
+                throw new Exception("เกิดข้อผิดพลาดในการเตรียม SQL: " . $conn->error);
+            }
+
+            $stmt->bind_param("sssssss", $nowDatetime, $workDate, $workTime, $saveUserId, $saveName, $saveBranch, $relativeUrl);
+            if ($stmt->execute()) {
+                $stmt->close();
+                echo json_encode([
+                    'success' => true,
+                    'message' => 'บันทึกเวลาเข้ากะสำเร็จ',
+                    'fileUrl' => $relativeUrl
+                ]);
+                exit;
+            } else {
+                $err = $stmt->error;
+                $stmt->close();
+                throw new Exception($err);
+            }
+        } catch (Exception $e) {
             echo json_encode([
-                'success' => true,
-                'message' => 'บันทึกเวลาเข้ากะสำเร็จ',
-                'fileUrl' => $relativeUrl
+                'success' => false,
+                'message' => $e->getMessage()
             ]);
             exit;
-        } else {
-            $err = $stmt->error;
-            $stmt->close();
-            throw new Exception($err);
         }
-    } catch (Exception $e) {
-        echo json_encode([
-            'success' => false,
-            'message' => $e->getMessage()
-        ]);
-        exit;
     }
+
+    echo json_encode(['success' => false, 'message' => 'Unknown action']);
+    exit;
 }
 ?>
 <!DOCTYPE html>
@@ -106,8 +176,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Prompt -->
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Boxicons -->
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <!-- Boxicons (เปลี่ยนเป็น jsDelivr เพื่อความเร็วและเสถียร) -->
+    <link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     
@@ -140,6 +210,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         .content-area::-webkit-scrollbar { width: 6px; height: 6px; }
         .content-area::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
 
+        .sidebar-footer {
+            padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+        }
+        @media (min-width: 1024px) {
+            .sidebar-footer {
+                padding-bottom: 1rem;
+            }
+        }
+
         .btn-submit {
             background-color: #cbd5e1;
             color: white;
@@ -155,12 +234,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         }
     </style>
 </head>
-<body class="flex min-h-screen w-full text-gray-800 relative bg-bglight">
+<body class="flex min-h-screen w-full text-gray-800 relative bg-bglight" onclick="closeDropdownIfClickedOutside(event)">
+
+    <!-- Loading Overlay (บังทั้งหน้าจอรวม Sidebar ระหว่างรอโหลดข้อมูลและไอคอน) -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-white/90 z-[60] flex flex-col items-center justify-center p-4 text-center backdrop-blur-sm">
+        <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <p class="text-gray-600 text-sm sm:text-base font-medium">กำลังโหลดข้อมูล...</p>
+    </div>
 
     <!-- Overlay สำหรับมือถือ -->
     <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden backdrop-blur-[1px] transition-opacity" onclick="toggleSidebar()"></div>
     
-    <!-- ================= Sidebar (ล็อกเต็มความสูงซ้ายมือเสมอ ไม่หดตัวเมื่อมี Popup) ================= -->
+    <!-- ================= Sidebar ================= -->
     <aside id="sidebar" class="fixed lg:sticky top-0 left-0 w-64 h-screen bg-sidebar text-white flex flex-col justify-between z-50 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shrink-0 overflow-y-auto">
         <div>
             <!-- Logo & Close Button (Mobile) -->
@@ -227,8 +315,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             </div>
         </div>
 
-        <!-- User Profile ล็อกชิดขอบล่างเสมอ -->
-        <div class="p-4 mt-auto border-t border-white/10 bg-sidebar flex items-center justify-between gap-2 shrink-0">
+        <!-- User Profile -->
+        <div class="sidebar-footer px-4 pt-4 mt-auto border-t border-white/10 bg-sidebar flex items-center justify-between gap-2 shrink-0">
             <div class="flex items-center gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0">
                     <i class='bx bx-user text-xl'></i>
@@ -248,7 +336,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     <main class="flex-1 flex flex-col min-h-screen w-full min-w-0 relative">
         
         <!-- Topbar -->
-        <header class="sticky top-0 bg-white px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex items-center justify-between border-b border-gray-100 shadow-sm z-20 shrink-0 gap-2">
+        <header class="sticky top-0 bg-white px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex items-center justify-between border-b border-gray-100 shadow-sm z-30 shrink-0 gap-2">
             <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <button aria-label="เปิดเมนู" class="lg:hidden text-gray-600 hover:text-primary p-1 -ml-1 transition flex items-center shrink-0" onclick="toggleSidebar()">
                     <i class='bx bx-menu text-2xl sm:text-3xl'></i>
@@ -256,8 +344,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 <h2 class="text-base sm:text-xl lg:text-2xl font-semibold truncate">บันทึกเข้ากะทำงาน</h2>
             </div>
             
-            <div class="flex items-center gap-2 sm:gap-4 shrink-0">
-                <div class="text-gray-600 font-medium tracking-wide text-xs sm:text-sm md:text-base font-mono bg-gray-100 px-2.5 sm:px-3.5 py-1.5 rounded-lg" id="currentTimeHeader">
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <!-- Searchable Dropdown สาขา (อยู่ด้านหน้า currentTimeHeader และสูงเท่ากัน h-8 sm:h-9) -->
+                <div class="relative shrink-0">
+                    <button type="button" id="branchDropdownBtn" onclick="toggleBranchDropdown(event)" class="h-8 sm:h-9 bg-white border border-gray-300 text-gray-700 px-2.5 sm:px-3.5 rounded-lg focus:ring-primary focus:border-primary shadow-sm flex justify-between items-center text-xs sm:text-sm transition disabled:bg-gray-100 disabled:cursor-not-allowed max-w-[140px] sm:max-w-[210px]">
+                        <span id="selectedBranchText" class="truncate">กำลังโหลด...</span>
+                        <i class='bx bx-chevron-down text-base sm:text-lg text-gray-400 shrink-0 ml-1.5 leading-none'></i>
+                    </button>
+
+                    <!-- เมนู Dropdown -->
+                    <div id="branchDropdownMenu" class="hidden absolute right-0 z-50 w-56 sm:w-64 mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl">
+                        <div class="p-2 border-b border-gray-100">
+                            <div class="relative">
+                                <i class='bx bx-search absolute left-3 top-2.5 text-gray-400'></i>
+                                <input type="text" id="branchSearchInput" onkeyup="filterBranches()" class="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-1 focus:ring-primary" placeholder="ค้นหาสาขา...">
+                            </div>
+                        </div>
+                        <ul id="branchList" class="max-h-52 overflow-y-auto py-1">
+                            <!-- รายชื่อสาขาจะถูกสร้างด้วย JS -->
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="h-8 sm:h-9 flex items-center text-gray-600 font-medium tracking-wide text-xs sm:text-sm md:text-base font-mono bg-gray-100 px-2.5 sm:px-3.5 rounded-lg shrink-0" id="currentTimeHeader">
                     --:--:--
                 </div>
             </div>
@@ -369,6 +478,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         // ==========================================
         let currentUserSession = null;
         let currentUser = null; 
+        let branchListArray = [];
+        let currentSelectedBranch = '';
+
+        function hideInitialLoader() {
+            const overlay = document.getElementById('loadingOverlay');
+            if (overlay) {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }
+        }
 
         function logout() {
             stopCameraStream();
@@ -377,6 +496,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         }
 
         function showLoginRequiredAlert() {
+            hideInitialLoader();
             const loadingModal = document.getElementById('loadingModal');
             if (loadingModal) {
                 loadingModal.classList.add('hidden');
@@ -396,6 +516,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         }
 
         function showSessionExpiredAlert() {
+            hideInitialLoader();
             const loadingModal = document.getElementById('loadingModal');
             if (loadingModal) {
                 loadingModal.classList.add('hidden');
@@ -461,12 +582,114 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         }
 
         // ==========================================
+        // Dropdown สาขา (แบบเดียวกับ Dashboard)
+        // ==========================================
+        function toggleBranchDropdown(e) {
+            e.stopPropagation();
+            const btn = document.getElementById('branchDropdownBtn');
+            if (btn && btn.disabled) return;
+            const menu = document.getElementById('branchDropdownMenu');
+            menu.classList.toggle('hidden');
+            if (!menu.classList.contains('hidden')) {
+                document.getElementById('branchSearchInput').focus();
+            }
+        }
+
+        function closeDropdownIfClickedOutside(e) {
+            const menu = document.getElementById('branchDropdownMenu');
+            const btn = document.getElementById('branchDropdownBtn');
+            if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
+                menu.classList.add('hidden');
+            }
+        }
+
+        function selectBranch(branchId, branchName) {
+            currentSelectedBranch = branchId;
+            document.getElementById('selectedBranchText').innerText = branchName || branchId;
+            document.getElementById('branchDropdownMenu').classList.add('hidden');
+            document.getElementById('branchSearchInput').value = '';
+            try { localStorage.setItem('posSelectedBranch', branchId); } catch (e) {}
+
+            renderBranchDropdownList();
+        }
+
+        function filterBranches() {
+            const keyword = document.getElementById('branchSearchInput').value.toLowerCase();
+            const listEl = document.getElementById('branchList');
+            listEl.innerHTML = '';
+
+            const filtered = branchListArray.filter(b => b.name.toLowerCase().includes(keyword));
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<li class="px-4 py-3 text-sm text-gray-500 text-center">ไม่พบสาขา</li>`;
+                return;
+            }
+
+            filtered.forEach(branch => {
+                const isSelected = branch.id === currentSelectedBranch;
+                const display = branch.name + (branch.status === 'ปิด' ? ' (ปิด)' : '');
+                const safeName = branch.name.replace(/'/g, "\\'");
+
+                listEl.innerHTML += `
+                    <li onclick="selectBranch('${branch.id}', '${safeName}')" class="px-4 py-2.5 text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer flex justify-between items-center transition ${isSelected ? 'bg-indigo-50 text-indigo-700 font-medium' : ''}">
+                        <span class="truncate">${display}</span>
+                        ${isSelected ? "<i class='bx bx-check text-lg shrink-0'></i>" : ""}
+                    </li>
+                `;
+            });
+        }
+
+        function renderBranchDropdownList() { filterBranches(); }
+
+        async function loadBranchesForTimeIn() {
+            const formData = new URLSearchParams();
+            formData.append('action', 'get_branches');
+            formData.append('userId', currentUser?.userId || '');
+            formData.append('username', currentUser?.username || '');
+            formData.append('name', currentUser?.name || '');
+            formData.append('role', currentUser?.role || '');
+
+            try {
+                const response = await fetch('timein.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: formData
+                });
+                const res = await response.json();
+
+                const btn = document.getElementById('branchDropdownBtn');
+                const textEl = document.getElementById('selectedBranchText');
+
+                if (res.success && res.data && res.data.length > 0) {
+                    branchListArray = res.data;
+                    btn.disabled = false;
+
+                    const savedBranch = localStorage.getItem('posSelectedBranch');
+                    const found = res.data.find(b => b.id === savedBranch) || res.data[0];
+                    selectBranch(found.id, found.name);
+                } else {
+                    branchListArray = [];
+                    currentSelectedBranch = '';
+                    textEl.innerText = 'ไม่มีสาขาที่ใช้งานได้';
+                    btn.disabled = true;
+                }
+            } catch (err) {
+                console.error('Error loading branches:', err);
+                document.getElementById('selectedBranchText').innerText = 'โหลดสาขาไม่สำเร็จ';
+            } finally {
+                // รอให้ฟอนต์และไอคอน Boxicons โหลดเสร็จก่อนปิดหน้า Loading
+                await document.fonts.ready;
+                hideInitialLoader();
+            }
+        }
+
+        // ==========================================
         // ฟังก์ชันของระบบกล้องถ่ายสด (WebRTC + Fallback)
         // ==========================================
         let mediaStream = null;
         let isCameraLive = false;
         let capturedBase64 = null;
-        let facingMode = 'user'; // เริ่มต้นกล้องหน้าสำหรับถ่ายรูปพนักงานเข้ากะ
+        let facingMode = 'user';
 
         function updateDateTime() {
             const now = new Date();
@@ -486,15 +709,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         document.addEventListener("DOMContentLoaded", function() {
             if (!checkSession()) return;
             setInterval(checkSession, 60000); 
+            loadBranchesForTimeIn();
 
-            // Fallback สำหรับเบราว์เซอร์ที่เปิดกล้องผ่าน file input
             const cameraInput = document.getElementById("camera");
             if (cameraInput) {
                 cameraInput.addEventListener("change", function(e) {
                     const file = e.target.files[0];
                     if (!file) return;
 
-                    // ป้องกันรูปเก่าจากแกลลอรี่ (ต้องถ่ายภายใน 2 นาที)
                     if (Date.now() - file.lastModified > 120000) {
                         Swal.fire({
                             icon: 'error',
@@ -521,10 +743,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
         async function handleCameraButton() {
             if (isCameraLive) {
-                // กำลังเปิดกล้องสดอยู่ -> กดเพื่อจับภาพ (Capture)
                 captureFrame();
             } else {
-                // ยังไม่ได้เปิดกล้อง หรือต้องการถ่ายใหม่ -> เปิดกล้องสด
                 await startLiveCamera();
             }
         }
@@ -537,7 +757,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             uploadBtn.disabled = true;
             uploadBtn.classList.remove("active");
 
-            // ตรวจสอบว่าเบราว์เซอร์รองรับ WebRTC getUserMedia หรือไม่
             if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
                 try {
                     stopCameraStream();
@@ -568,7 +787,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
             }
 
-            // Fallback: เปิดกล้องผ่าน <input type="file" capture>
             const cameraInput = document.getElementById('camera');
             if (cameraInput) cameraInput.click();
         }
@@ -661,6 +879,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             formData.append('base64', capturedBase64);
             formData.append('userId', (currentUser && currentUser.userId) ? currentUser.userId : '-');
             formData.append('name', (currentUser && currentUser.name) ? currentUser.name : '-');
+            formData.append('branch', currentSelectedBranch);
 
             try {
                 const response = await fetch('timein.php', {

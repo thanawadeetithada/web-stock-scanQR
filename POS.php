@@ -290,8 +290,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     <!-- Google Fonts: Prompt -->
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
-    <!-- Boxicons -->
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <!-- Boxicons (เปลี่ยนเป็น jsDelivr เพื่อความเร็วและเสถียร) -->
+    <link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
 
     <!-- HTML5 QRCode Library -->
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
@@ -348,63 +348,75 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
     </style>
 </head>
-<body class="flex h-[100dvh] overflow-hidden text-gray-800 relative">
+<body class="flex h-[100dvh] overflow-hidden text-gray-800 relative" onclick="closeDropdownIfClickedOutside(event)">
+
+    <!-- Loading Overlay (บังทั้งหน้าจอรวม Sidebar ระหว่างรอโหลดข้อมูลและไอคอน) -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-white/90 z-[60] flex flex-col items-center justify-center backdrop-blur-sm">
+        <svg class="animate-spin h-12 w-12 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <p class="text-gray-600 font-medium" id="loadingText">กำลังโหลดข้อมูล...</p>
+    </div>
 
     <!-- Overlay สำหรับมือถือ -->
-    <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden md:hidden backdrop-blur-[1px] transition-opacity" onclick="toggleSidebar()"></div>
+    <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden backdrop-blur-[1px] transition-opacity" onclick="toggleSidebar()"></div>
 
-    <!-- Sidebar -->
-    <aside id="sidebar" class="fixed md:relative inset-y-0 left-0 w-64 bg-sidebar text-white flex flex-col justify-between z-50 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out shrink-0 overflow-y-auto">
+    <aside id="sidebar" class="fixed lg:relative inset-y-0 left-0 w-64 sm:w-72 lg:w-64 bg-sidebar text-white flex flex-col justify-between z-50 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shrink-0 overflow-y-auto">
         <div>
-            <div class="px-6 py-6 flex items-center justify-between">
+            <div class="px-5 sm:px-6 py-5 sm:py-6 flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 bg-primary rounded-lg flex items-center justify-center shadow-lg shrink-0">
+                    <div class="w-10 h-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shrink-0">
                         <i class='bx bx-package text-2xl'></i>
                     </div>
                     <div>
-                        <h1 class="text-xl font-semibold tracking-wide">StockFlow</h1>
-                        <p class="text-[10px] text-gray-400">ระบบขายและจัดการสต๊อก</p>
+                        <h1 class="text-lg sm:text-xl font-semibold tracking-wide">StockFlow</h1>
+                        <p class="text-[11px] text-gray-400">ระบบขายและจัดการสต๊อก</p>
                     </div>
                 </div>
-                <button aria-label="ปิดเมนู" class="md:hidden text-gray-400 hover:text-white" onclick="toggleSidebar()">
+                <button aria-label="ปิดเมนู" class="lg:hidden text-gray-400 hover:text-white p-1" onclick="toggleSidebar()">
                     <i class='bx bx-x text-3xl'></i>
                 </button>
             </div>
 
-            <!-- Menu -->
-            <div class="px-4 mt-4">
-                <p class="text-xs text-gray-500 mb-2 px-2">เมนูหลัก</p>
+            <div class="px-3 sm:px-4 mt-2">
+                <p class="text-xs text-gray-500 mb-2 px-3">เมนูหลัก</p>
                 <nav class="space-y-1">
-                    <a href="POS.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-primary text-white shadow-lg transition">
+                    <a href="POS.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-primary text-white shadow-lg transition">
                         <i class='bx bx-spreadsheet text-xl shrink-0'></i>
                         <span class="text-sm font-medium">จุดบริการขาย (POS)</span>
                     </a>
-                    <a href="dashboard.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
+                    <a href="dashboard.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                         <i class='bx bx-pie-chart-alt-2 text-xl shrink-0'></i>
                         <span class="text-sm font-medium">Dashboard</span>
                     </a>
-                    <a href="inventory.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
+                    <a href="inventory.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                         <i class='bx bx-cube-alt text-xl shrink-0'></i>
                         <span class="text-sm font-medium">สต๊อกสินค้า (Inventory)</span>
                     </a>
-                    <a href="in-out.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
+                    <a href="in-out.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                         <i class='bx bx-history text-xl shrink-0'></i>
-                        <span class="text-sm font-medium leading-tight">ประวัติการขายและตัด<br>สต๊อกสินค้า</span>
+                        <span class="text-sm font-medium leading-tight">ประวัติการขายและตัดสต๊อกสินค้า</span>
                     </a>
-                    <a href="timein.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
+                    <a href="timein.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                         <i class='bx bx-time-five text-xl shrink-0'></i>
                         <span class="text-sm font-medium">บันทึกเข้ากะทำงาน</span>
                     </a>
                     
                     <div id="adminSidebarMenu" class="hidden flex-col space-y-1">
-                        <p class="text-xs text-gray-500 mb-2 px-2 mt-4 pt-2 border-t border-white/10">สำหรับผู้ดูแลระบบ</p>
+                        <p class="text-xs text-gray-500 mb-2 px-3 mt-4 pt-3 border-t border-white/10">สำหรับผู้ดูแลระบบ</p>
+
+                        <a href="managetime.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-calendar-check text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">จัดการเข้าออกงาน (Admin)</span>
+                        </a>
                         
-                        <a href="managebranch.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
+                        <a href="managebranch.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                             <i class='bx bx-store-alt text-xl shrink-0'></i>
                             <span class="text-sm font-medium">จัดการสาขา (Admin)</span>
                         </a>
 
-                        <a href="manageuser.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
+                        <a href="manageuser.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                             <i class='bx bx-group text-xl shrink-0'></i>
                             <span class="text-sm font-medium">จัดการผู้ใช้งาน (Admin)</span>
                         </a>
@@ -413,8 +425,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             </div>
         </div>
 
-        <!-- User Profile -->
-        <div class="p-4 border-t border-white/10 flex items-center justify-between gap-2">
+        <div class="p-4 mt-6 border-t border-white/10 flex items-center justify-between gap-2">
             <div class="flex items-center gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0">
                     <i class='bx bx-user text-xl'></i>
@@ -424,7 +435,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     <p class="text-xs text-gray-400 truncate" id="staffRoleDisplay">...</p>
                 </div>
             </div>
-            <button onclick="logout()" title="ออกจากระบบ" class="text-gray-400 hover:text-white transition cursor-pointer shrink-0">
+            <button onclick="logout()" title="ออกจากระบบ" class="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition cursor-pointer shrink-0">
                 <i class='bx bx-log-out text-xl'></i>
             </button>
         </div>
@@ -432,30 +443,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
     <!-- Main Content -->
     <main class="flex-1 flex flex-col h-[100dvh] w-full min-w-0 relative">
-        
-        <div id="loadingOverlay" class="absolute inset-0 bg-white/80 z-50 flex flex-col items-center justify-center backdrop-blur-sm hidden">
-            <svg class="animate-spin h-12 w-12 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            <p class="text-gray-600 font-medium" id="loadingText">กำลังโหลดข้อมูล...</p>
-        </div>
 
-        <header class="bg-white px-4 md:px-8 py-3.5 md:py-4 flex items-center justify-between border-b border-gray-100 shadow-sm z-10 gap-2 shrink-0">
+        <header class="bg-white px-4 md:px-8 py-3.5 md:py-4 flex items-center justify-between border-b border-gray-100 shadow-sm z-30 gap-2 shrink-0 relative">
             <div class="flex items-center gap-2.5 md:gap-3 shrink-0">
-                <button aria-label="เปิดเมนู" class="md:hidden text-gray-600 hover:text-primary transition flex items-center" onclick="toggleSidebar()">
+                <button aria-label="เปิดเมนู" class="lg:hidden text-gray-600 hover:text-primary transition flex items-center" onclick="toggleSidebar()">
                     <i class='bx bx-menu text-2xl sm:text-3xl'></i>
                 </button>
                 <h2 class="text-base sm:text-lg md:text-2xl font-semibold whitespace-nowrap">จุดบริการขาย (POS)</h2>
             </div>
             
             <div class="flex items-center justify-end gap-2 md:gap-4 flex-1 min-w-0">
-                <select id="branchSelect" onchange="onBranchChange()" class="w-full max-w-[45vw] md:max-w-[300px] md:w-auto bg-gray-50 border border-gray-300 text-gray-700 py-1.5 px-2.5 md:px-4 rounded-lg focus:ring-primary focus:border-primary shadow-sm text-xs sm:text-sm font-medium transition outline-none cursor-pointer disabled:bg-gray-100 disabled:cursor-not-allowed truncate">
-                    <option value="">กำลังโหลดสาขา...</option>
-                </select>
+                <!-- Searchable Dropdown สาขา (รูปแบบเดียวกับ Dashboard) -->
+                <div class="relative w-auto max-w-[48vw] sm:max-w-[260px] shrink-0">
+                    <button type="button" id="branchDropdownBtn" onclick="toggleBranchDropdown(event)" class="w-auto max-w-full h-9 bg-white border border-gray-300 text-gray-700 px-3.5 rounded-xl focus:ring-primary focus:border-primary shadow-sm flex justify-between items-center text-xs sm:text-sm transition disabled:bg-gray-100 disabled:cursor-not-allowed">
+                        <span id="selectedBranchText" class="truncate">กำลังโหลด...</span>
+                        <i class='bx bx-chevron-down text-lg text-gray-400 shrink-0 ml-2'></i>
+                    </button>
+
+                    <div id="branchDropdownMenu" class="hidden absolute right-0 z-50 w-60 mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl">
+                        <div class="p-2 border-b border-gray-100">
+                            <div class="relative">
+                                <i class='bx bx-search absolute left-3 top-2.5 text-gray-400'></i>
+                                <input type="text" id="branchSearchInput" onkeyup="filterBranches()" class="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-1 focus:ring-primary" placeholder="ค้นหาสาขา...">
+                            </div>
+                        </div>
+                        <ul id="branchList" class="max-h-52 overflow-y-auto py-1">
+                            <!-- รายชื่อสาขาจะถูกสร้างด้วย JS -->
+                        </ul>
+                    </div>
+                </div>
 
                 <div class="shrink-0 hidden sm:block">
-                    <div class="text-gray-500 font-medium tracking-wide text-xs md:text-base font-mono bg-gray-100 px-3 py-1.5 rounded-lg" id="currentTime"></div>
+                    <div class="h-9 flex items-center text-gray-500 font-medium tracking-wide text-xs md:text-base font-mono bg-gray-100 px-3 rounded-lg" id="currentTime"></div>
                 </div>
             </div>
         </header>
@@ -482,9 +501,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 <div class="flex flex-row justify-between items-center mb-2.5 md:mb-4 gap-2">
                     <h3 class="text-xs md:text-sm font-medium text-gray-600 shrink-0 hidden sm:block">เลือกด่วน (สินค้าใหม่)</h3>
                     <div class="flex items-center gap-1.5 md:gap-2 w-full sm:w-auto justify-between sm:justify-end">
-                        <select id="categorySelect" onchange="filterByCategory()" class="bg-white border border-gray-300 text-gray-700 py-1.5 px-2.5 md:py-1.5 md:px-3 rounded-lg focus:ring-primary focus:border-primary shadow-sm text-xs md:text-sm outline-none cursor-pointer flex-1 sm:flex-none min-w-[100px]">
-                            <option value="">ทุกหมวดหมู่</option>
-                        </select>
+                        <!-- Searchable Dropdown หมวดหมู่ (รูปแบบเดียวกับ Dropdown สาขา) -->
+                        <div class="relative flex-1 sm:flex-none w-auto sm:max-w-[220px]">
+                            <button type="button" id="categoryDropdownBtn" onclick="toggleCategoryDropdown(event)" class="w-full sm:w-auto sm:min-w-[140px] max-w-full h-9 bg-white border border-gray-300 text-gray-700 px-3.5 rounded-xl focus:ring-primary focus:border-primary shadow-sm flex justify-between items-center text-xs sm:text-sm transition">
+                                <span id="selectedCategoryText" class="truncate">ทุกหมวดหมู่</span>
+                                <i class='bx bx-chevron-down text-lg text-gray-400 shrink-0 ml-2'></i>
+                            </button>
+
+                            <div id="categoryDropdownMenu" class="hidden absolute left-0 sm:left-auto sm:right-0 z-40 w-60 mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl">
+                                <div class="p-2 border-b border-gray-100">
+                                    <div class="relative">
+                                        <i class='bx bx-search absolute left-3 top-2.5 text-gray-400'></i>
+                                        <input type="text" id="categorySearchInput" onkeyup="filterCategoriesList()" class="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-1 focus:ring-primary" placeholder="ค้นหาหมวดหมู่...">
+                                    </div>
+                                </div>
+                                <ul id="categoryList" class="max-h-52 overflow-y-auto py-1">
+                                    <!-- รายชื่อหมวดหมู่จะถูกสร้างด้วย JS -->
+                                </ul>
+                            </div>
+                        </div>
+
                         <button onclick="loadProducts()" class="text-primary hover:text-indigo-700 text-xs md:text-sm flex items-center shrink-0 border border-transparent hover:bg-indigo-50 px-2 py-1.5 rounded transition">
                             <i class='bx bx-refresh mr-1'></i>รีเฟรช
                         </button>
@@ -692,13 +728,137 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         let allProducts = [];
         let filteredProducts = [];
         let cart = [];
+        let branchListArray = [];
+        let categoryListArray = [];
         let currentBranch = '';
+        let currentBranchName = '';
+        let currentCategory = '';
         let currentUser = null;
         let urlScanSku = '';
         let urlBranchId = '';
 
         let currentPage = 1;
         const itemsPerPage = 9;
+
+        // ---------------- Dropdown สาขา (แบบเดียวกับ Dashboard) ----------------
+        function toggleBranchDropdown(e) {
+            e.stopPropagation();
+            const btn = document.getElementById('branchDropdownBtn');
+            if (btn && btn.disabled) return;
+
+            const catMenu = document.getElementById('categoryDropdownMenu');
+            if (catMenu) catMenu.classList.add('hidden');
+
+            const menu = document.getElementById('branchDropdownMenu');
+            menu.classList.toggle('hidden');
+            if (!menu.classList.contains('hidden')) {
+                document.getElementById('branchSearchInput').focus();
+            }
+        }
+
+        // ---------------- Dropdown หมวดหมู่ (แบบเดียวกับ Dropdown สาขา) ----------------
+        function toggleCategoryDropdown(e) {
+            e.stopPropagation();
+            const branchMenu = document.getElementById('branchDropdownMenu');
+            if (branchMenu) branchMenu.classList.add('hidden');
+
+            const menu = document.getElementById('categoryDropdownMenu');
+            menu.classList.toggle('hidden');
+            if (!menu.classList.contains('hidden')) {
+                document.getElementById('categorySearchInput').focus();
+            }
+        }
+
+        function closeDropdownIfClickedOutside(e) {
+            const branchMenu = document.getElementById('branchDropdownMenu');
+            const branchBtn = document.getElementById('branchDropdownBtn');
+            if (branchMenu && branchBtn && !branchMenu.contains(e.target) && !branchBtn.contains(e.target)) {
+                branchMenu.classList.add('hidden');
+            }
+
+            const catMenu = document.getElementById('categoryDropdownMenu');
+            const catBtn = document.getElementById('categoryDropdownBtn');
+            if (catMenu && catBtn && !catMenu.contains(e.target) && !catBtn.contains(e.target)) {
+                catMenu.classList.add('hidden');
+            }
+        }
+
+        function selectBranch(branchId, branchName) {
+            currentBranch = branchId;
+            currentBranchName = branchName;
+            document.getElementById('selectedBranchText').innerText = branchName || branchId;
+            document.getElementById('branchDropdownMenu').classList.add('hidden');
+            document.getElementById('branchSearchInput').value = '';
+
+            renderBranchDropdownList();
+            onBranchChange();
+        }
+
+        function filterBranches() {
+            const keyword = document.getElementById('branchSearchInput').value.toLowerCase();
+            const listEl = document.getElementById('branchList');
+            listEl.innerHTML = '';
+
+            const filtered = branchListArray.filter(b => (b.name || b.id).toLowerCase().includes(keyword));
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<li class="px-4 py-3 text-sm text-gray-500 text-center">ไม่พบสาขา</li>`;
+                return;
+            }
+
+            filtered.forEach(branch => {
+                const isSelected = branch.id === currentBranch;
+                const display = (branch.name || branch.id) + (branch.status === 'ปิด' ? ' (ปิด)' : '');
+                const safeName = (branch.name || branch.id).replace(/'/g, "\\'");
+
+                listEl.innerHTML += `
+                    <li onclick="selectBranch('${branch.id}', '${safeName}')" class="px-4 py-2.5 text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer flex justify-between items-center transition ${isSelected ? 'bg-indigo-50 text-indigo-700 font-medium' : ''}">
+                        <span class="truncate">${display}</span>
+                        ${isSelected ? "<i class='bx bx-check text-lg shrink-0'></i>" : ""}
+                    </li>
+                `;
+            });
+        }
+
+        function renderBranchDropdownList() { filterBranches(); }
+
+        function selectCategory(category) {
+            currentCategory = category;
+            document.getElementById('selectedCategoryText').innerText = category || 'ทุกหมวดหมู่';
+            document.getElementById('categoryDropdownMenu').classList.add('hidden');
+            document.getElementById('categorySearchInput').value = '';
+
+            renderCategoryDropdownList();
+            filterByCategory();
+        }
+
+        function filterCategoriesList() {
+            const keyword = document.getElementById('categorySearchInput').value.toLowerCase();
+            const listEl = document.getElementById('categoryList');
+            listEl.innerHTML = '';
+
+            const allOptions = [{ value: '', label: 'ทุกหมวดหมู่' }, ...categoryListArray.map(c => ({ value: c, label: c }))];
+            const filtered = allOptions.filter(opt => opt.label.toLowerCase().includes(keyword));
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<li class="px-4 py-3 text-sm text-gray-500 text-center">ไม่พบหมวดหมู่</li>`;
+                return;
+            }
+
+            filtered.forEach(opt => {
+                const isSelected = opt.value === currentCategory;
+                const safeValue = opt.value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+                listEl.innerHTML += `
+                    <li onclick="selectCategory('${safeValue}')" class="px-4 py-2.5 text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer flex justify-between items-center transition ${isSelected ? 'bg-indigo-50 text-indigo-700 font-medium' : ''}">
+                        <span class="truncate">${opt.label}</span>
+                        ${isSelected ? "<i class='bx bx-check text-lg shrink-0'></i>" : ""}
+                    </li>
+                `;
+            });
+        }
+
+        function renderCategoryDropdownList() { filterCategoriesList(); }
 
         document.addEventListener('DOMContentLoaded', () => {
             const sessionStr = localStorage.getItem('clinicSession');
@@ -767,30 +927,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     username, 
                     userBranchesStr: userBranch 
                 });
-                const branchSelect = document.getElementById('branchSelect');
-                branchSelect.innerHTML = '';
+                const branchBtn = document.getElementById('branchDropdownBtn');
+                const branchText = document.getElementById('selectedBranchText');
 
                 if (res.success && res.data.length > 0) {
-                    res.data.forEach(branch => {
-                        const displayText = branch.name ? branch.name : branch.id;
-                        branchSelect.innerHTML += `<option value="${branch.id}">${displayText}</option>`;
-                    });
-
-                    branchSelect.disabled = false;
+                    branchListArray = res.data;
+                    branchBtn.disabled = false;
 
                     const savedBranch = localStorage.getItem('posSelectedBranch');
-                    const targetBranch = urlBranchId || savedBranch;
+                    const targetBranchId = urlBranchId || savedBranch;
+                    const foundBranch = res.data.find(b => b.id === targetBranchId) || res.data[0];
 
-                    if (targetBranch && res.data.some(b => b.id === targetBranch)) {
-                        branchSelect.value = targetBranch;
-                    }
-
-                    onBranchChange();
+                    selectBranch(foundBranch.id, foundBranch.name || foundBranch.id);
                 } else {
+                    await document.fonts.ready;
                     loadingOverlay.classList.add('hidden');
                     loadingOverlay.classList.remove('flex');
-                    branchSelect.innerHTML = '<option value="">ไม่มีสาขาที่ใช้งานได้</option>';
-                    branchSelect.disabled = true;
+                    branchListArray = [];
+                    branchText.innerText = 'ไม่มีสาขาที่ใช้งานได้';
+                    branchBtn.disabled = true;
                     Swal.fire({
                         icon: 'error',
                         title: 'ข้อผิดพลาด',
@@ -799,6 +954,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     });
                 }
             } catch (error) {
+                await document.fonts.ready;
                 loadingOverlay.classList.add('hidden');
                 loadingOverlay.classList.remove('flex');
                 Swal.fire({
@@ -811,9 +967,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
 
         async function onBranchChange() {
-            const branchSelect = document.getElementById('branchSelect');
-            currentBranch = branchSelect.value;
-
             if (!currentBranch) return;
             localStorage.setItem('posSelectedBranch', currentBranch);
 
@@ -833,14 +986,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 } catch (error) {
                     console.error("Cart Load Error:", error);
                 } finally {
-                    loadingOverlay.classList.add('hidden');
-                    loadingOverlay.classList.remove('flex');
                     loadProducts();
                 }
             } else {
                 clearCart();
-                loadingOverlay.classList.add('hidden');
-                loadingOverlay.classList.remove('flex');
                 loadProducts();
             }
         }
@@ -864,6 +1013,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             try {
                 const res = await postToSelf('getProductsForPOS', { branchName: currentBranch });
+
+                // รอให้ฟอนต์และไอคอน Boxicons โหลดเสร็จก่อนปิดหน้า Loading
+                await document.fonts.ready;
+
                 loadingOverlay.classList.add('hidden');
                 loadingOverlay.classList.remove('flex');
 
@@ -872,9 +1025,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     filteredProducts = [...allProducts];
 
                     populateCategoryDropdown();
-
-                    currentPage = 1;
-                    renderProducts();
 
                     if (urlScanSku && !window.isScanProcessed) {
                         setTimeout(() => {
@@ -889,6 +1039,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     document.getElementById('productList').innerHTML = `<p class="text-red-500 col-span-full py-4 text-center">ผิดพลาด: ${res.message}</p>`;
                 }
             } catch (error) {
+                await document.fonts.ready;
                 loadingOverlay.classList.add('hidden');
                 loadingOverlay.classList.remove('flex');
                 Swal.fire('ข้อผิดพลาด', 'ดึงข้อมูลไม่สำเร็จ: ' + error.message, 'error');
@@ -896,30 +1047,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
 
         function populateCategoryDropdown() {
-            const select = document.getElementById('categorySelect');
-            const currentSelection = select.value;
+            categoryListArray = [...new Set(allProducts.map(p => p.category))].filter(c => c && c.trim() !== '');
 
-            const categories = [...new Set(allProducts.map(p => p.category))].filter(c => c && c.trim() !== '');
-
-            select.innerHTML = '<option value="">ทุกหมวดหมู่</option>';
-            categories.forEach(cat => {
-                select.innerHTML += `<option value="${cat}">${cat}</option>`;
-            });
-
-            if (categories.includes(currentSelection)) {
-                select.value = currentSelection;
-                filterByCategory();
+            if (currentCategory && !categoryListArray.includes(currentCategory)) {
+                currentCategory = '';
+                document.getElementById('selectedCategoryText').innerText = 'ทุกหมวดหมู่';
             }
+
+            renderCategoryDropdownList();
+            filterByCategory();
         }
 
         function filterByCategory() {
-            const select = document.getElementById('categorySelect');
-            const category = select.value;
-
-            if (category === '') {
+            if (currentCategory === '') {
                 filteredProducts = [...allProducts];
             } else {
-                filteredProducts = allProducts.filter(p => p.category === category);
+                filteredProducts = allProducts.filter(p => p.category === currentCategory);
             }
 
             currentPage = 1;
@@ -1132,8 +1275,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         async function checkout() {
             if (cart.length === 0) return;
 
-            const branchSelect = document.getElementById('branchSelect');
-            const branchName = branchSelect.options[branchSelect.selectedIndex].text;
+            const branchName = currentBranchName || document.getElementById('selectedBranchText').innerText || currentBranch;
 
             const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
             let discount = parseFloat(document.getElementById('discountInput').value) || 0;
@@ -1217,8 +1359,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
 
         function goToScanner() {
-            const branchSelect = document.getElementById('branchSelect');
-            const activeBranch = branchSelect.value || currentBranch;
+            const activeBranch = currentBranch;
             if (!activeBranch) {
                 Swal.fire('แจ้งเตือน', 'กรุณารอให้โหลดสาขาเสร็จ หรือเลือกสาขาก่อนสแกน', 'warning');
                 return;

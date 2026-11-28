@@ -193,11 +193,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             </div>
             
             <!-- กล่องแจ้งเตือน Error ภายใน Card -->
-            <div id="error-box" class="hide mb-5 p-3.5 sm:p-4 rounded-xl bg-red-50 border border-red-100 text-red-600 text-xs sm:text-sm flex items-start sm:items-center gap-2.5 sm:gap-3 transition-all">
-                <i class="fas fa-exclamation-circle text-base sm:text-lg mt-0.5 sm:mt-0 shrink-0"></i>
-                <span id="error-text" class="font-medium leading-relaxed"></span>
+            <div id="error-box" class="hide mb-5 p-3.5 sm:p-4 rounded-xl bg-red-50 border border-red-100 text-red-600 text-xs sm:text-sm flex items-center justify-center text-center gap-2.5 sm:gap-3 transition-all">
+                <i class="fas fa-exclamation-circle text-base sm:text-lg leading-none inline-flex items-center shrink-0"></i>
+                <span id="error-text" class="font-medium leading-normal"></span>
             </div>
-
+            
             <form onsubmit="event.preventDefault(); register();" class="space-y-3.5 sm:space-y-4" novalidate>
                 <!-- ชื่อ-นามสกุล -->
                 <div>

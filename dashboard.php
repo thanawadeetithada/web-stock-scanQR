@@ -6,7 +6,7 @@ require_once 'db.php';
 // ================= ตั้งค่าชื่อตารางใน MySQL (ปรับให้ตรงกับ DB ของคุณ) =================
 $TBL_USERS    = 'users';         // ตารางผู้ใช้งาน
 $TBL_BRANCHES = 'branches';      // ตารางสาขา
-$TBL_STOCK    = 'stock';         // ตารางสต๊อกสินค้า
+$TBL_STOCK = 'stocks'; // เปลี่ยนจาก 'stock' เป็น 'stocks'
 $TBL_SALES    = 'sales_history'; // ตารางประวัติการขาย
 
 // ================= BACKEND API =================
@@ -321,8 +321,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     <!-- Google Fonts: Prompt -->
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
-    <!-- Boxicons -->
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <!-- Boxicons (เปลี่ยนเป็น jsDelivr เพื่อความเร็วและเสถียร) -->
+    <link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -356,6 +356,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     </style>
 </head>
 <body class="flex h-[100dvh] overflow-hidden text-gray-800 relative">
+
+    <!-- Loading Overlay (บังทั้งหน้าจอรวม Sidebar ระหว่างรอโหลดข้อมูลและไอคอน) -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-white/90 z-[60] flex flex-col items-center justify-center p-4 text-center backdrop-blur-sm">
+        <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        <p class="text-gray-600 text-sm sm:text-base font-medium" id="loadingText">กำลังโหลดข้อมูลภาพรวม...</p>
+    </div>
 
     <!-- ================= Overlay (Mobile Sidebar) ================= -->
     <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden backdrop-blur-[1px] transition-opacity" onclick="toggleSidebar()"></div>
@@ -404,6 +413,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     
                     <div id="adminSidebarMenu" class="hidden flex-col space-y-1">
                         <p class="text-xs text-gray-500 mb-2 px-3 mt-4 pt-3 border-t border-white/10">สำหรับผู้ดูแลระบบ</p>
+
+                        <a href="managetime.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-calendar-check text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">จัดการเข้าออกงาน (Admin)</span>
+                        </a>
                         
                         <a href="managebranch.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                             <i class='bx bx-store-alt text-xl shrink-0'></i>
@@ -437,15 +451,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
     <!-- ================= Main Content ================= -->
     <main class="flex-1 flex flex-col h-[100dvh] w-full min-w-0 relative">
-        
-        <!-- Loading Overlay สำหรับ Dashboard -->
-        <div id="loadingOverlay" class="absolute inset-0 bg-white/85 z-30 flex flex-col items-center justify-center p-4 text-center backdrop-blur-sm">
-            <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            <p class="text-gray-600 text-sm sm:text-base font-medium" id="loadingText">กำลังโหลดข้อมูลภาพรวม...</p>
-        </div>
 
         <!-- Header -->
         <header class="bg-white px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex items-center justify-between border-b border-gray-100 shadow-sm z-20 shrink-0">
@@ -851,6 +856,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 });
                 const res = await response.json();
 
+                // รอให้ฟอนต์และไอคอน Boxicons โหลดเสร็จก่อนปิดหน้า Loading
+                await document.fonts.ready;
+
                 overlay.classList.add('hidden');
                 overlay.classList.remove('flex');
 
@@ -865,6 +873,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     });
                 }
             } catch (err) {
+                await document.fonts.ready;
                 overlay.classList.add('hidden');
                 overlay.classList.remove('flex');
                 Swal.fire({

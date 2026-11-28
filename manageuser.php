@@ -250,8 +250,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     <!-- Google Fonts: Prompt -->
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
-    <!-- Boxicons (สำหรับ Icons) -->
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <!-- Boxicons (เปลี่ยนเป็น jsDelivr เพื่อความเร็วและเสถียร) -->
+    <link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
 
     <!-- SweetAlert2 สำหรับแจ้งเตือนสวยๆ -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -335,100 +335,103 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
     </style>
 </head>
-<body class="flex h-screen overflow-hidden text-gray-800 relative">
+<body class="flex h-screen overflow-hidden text-gray-800 relative" onclick="closeBranchFilterIfClickedOutside(event)">
 
-    <!-- ================= Overlay สำหรับมือถือ ================= -->
-    <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden md:hidden transition-opacity" onclick="toggleSidebar()"></div>
+    <!-- Loading Overlay (บังทั้งหน้าจอรวม Sidebar ระหว่างรอโหลดข้อมูลและไอคอน) -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-white/90 z-[60] flex flex-col items-center justify-center backdrop-blur-sm">
+        <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+        <p class="text-gray-600 font-medium" id="loadingText">กำลังโหลดข้อมูลผู้ใช้งาน...</p>
+    </div>
 
-    <!-- ================= Sidebar ================= -->
-    <aside id="sidebar" class="fixed md:relative inset-y-0 left-0 w-64 bg-sidebar text-white flex flex-col justify-between z-50 transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out shrink-0">
+    <!-- ================= Overlay สำหรับมือถือ / แท็บเล็ต ================= -->
+    <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden transition-opacity" onclick="toggleSidebar()"></div>
+
+    <aside id="sidebar" class="fixed lg:relative inset-y-0 left-0 w-64 sm:w-72 lg:w-64 bg-sidebar text-white flex flex-col justify-between z-50 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shrink-0 overflow-y-auto">
         <div>
-            <!-- Logo & Close Button -->
-            <div class="px-6 py-6 flex items-center justify-between">
+            <div class="px-5 sm:px-6 py-5 sm:py-6 flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 bg-primary rounded-lg flex items-center justify-center shadow-lg">
+                    <div class="w-10 h-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shrink-0">
                         <i class='bx bx-package text-2xl'></i>
                     </div>
                     <div>
-                        <h1 class="text-xl font-semibold tracking-wide">StockFlow</h1>
-                        <p class="text-[10px] text-gray-400">ระบบขายและจัดการสต๊อก</p>
+                        <h1 class="text-lg sm:text-xl font-semibold tracking-wide">StockFlow</h1>
+                        <p class="text-[11px] text-gray-400">ระบบขายและจัดการสต๊อก</p>
                     </div>
                 </div>
-                <button class="md:hidden text-gray-400 hover:text-white" onclick="toggleSidebar()">
+                <button aria-label="ปิดเมนู" class="lg:hidden text-gray-400 hover:text-white p-1" onclick="toggleSidebar()">
                     <i class='bx bx-x text-3xl'></i>
                 </button>
             </div>
 
-            <!-- Menu -->
-             <div class="px-4 mt-4">
-                <p class="text-xs text-gray-500 mb-2 px-2">เมนูหลัก</p>
+            <div class="px-3 sm:px-4 mt-2">
+                <p class="text-xs text-gray-500 mb-2 px-3">เมนูหลัก</p>
                 <nav class="space-y-1">
-                    <a href="POS.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
-                        <i class='bx bx-spreadsheet text-xl'></i>
+                    <a href="POS.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-spreadsheet text-xl shrink-0'></i>
                         <span class="text-sm font-medium">จุดบริการขาย (POS)</span>
                     </a>
-                    <a href="dashboard.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
-                        <i class='bx bx-pie-chart-alt-2 text-xl'></i>
+                    <a href="dashboard.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-pie-chart-alt-2 text-xl shrink-0'></i>
                         <span class="text-sm font-medium">Dashboard</span>
                     </a>
-                    <a href="inventory.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
-                        <i class='bx bx-cube-alt text-xl'></i>
+                    <a href="inventory.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-cube-alt text-xl shrink-0'></i>
                         <span class="text-sm font-medium">สต๊อกสินค้า (Inventory)</span>
                     </a>
-                    <a href="in-out.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
-                        <i class='bx bx-history text-xl'></i>
-                        <span class="text-sm font-medium leading-tight">ประวัติการขายและตัด<br>สต๊อกสินค้า</span>
+                    <a href="in-out.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-history text-xl shrink-0'></i>
+                        <span class="text-sm font-medium leading-tight">ประวัติการขายและตัดสต๊อกสินค้า</span>
                     </a>
-                    <a href="timein.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
-                        <i class='bx bx-time-five text-xl'></i>
+                    <a href="timein.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <i class='bx bx-time-five text-xl shrink-0'></i>
                         <span class="text-sm font-medium">บันทึกเข้ากะทำงาน</span>
                     </a>
                     
-                    <p class="text-xs text-gray-500 mb-2 px-2 mt-4 pt-2 border-t border-white/10">สำหรับผู้ดูแลระบบ</p>
+                    <div id="adminSidebarMenu" class="hidden flex-col space-y-1">
+                        <p class="text-xs text-gray-500 mb-2 px-3 mt-4 pt-3 border-t border-white/10">สำหรับผู้ดูแลระบบ</p>
 
-                    <a href="managebranch.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-300 hover:bg-white/10 transition">
-                        <i class='bx bx-store-alt text-xl'></i>
-                        <span class="text-sm font-medium">จัดการสาขา (Admin)</span>
-                    </a>
+                        <a href="managetime.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-calendar-check text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">จัดการเข้าออกงาน (Admin)</span>
+                        </a>
+                        
+                        <a href="managebranch.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-store-alt text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">จัดการสาขา (Admin)</span>
+                        </a>
 
-                    <a href="manageuser.php" class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-primary text-white shadow-lg transition">
-                        <i class='bx bx-group text-xl'></i>
-                        <span class="text-sm font-medium">จัดการผู้ใช้งาน (Admin)</span>
-                    </a>
-                    
+                        <a href="manageuser.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-primary text-white shadow-lg transition">
+                            <i class='bx bx-group text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">จัดการผู้ใช้งาน (Admin)</span>
+                        </a>
+                    </div>
                 </nav>
             </div>
         </div>
 
-        <!-- User Profile -->
-        <div class="p-4 border-t border-white/10 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+        <div class="p-4 mt-6 border-t border-white/10 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0">
                     <i class='bx bx-user text-xl'></i>
                 </div>
-                <div>
-                    <p class="text-sm font-semibold" id="sidebarUserName">กำลังโหลด...</p>
-                    <p class="text-xs text-gray-400" id="sidebarUserRole">...</p>
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate" id="staffNameDisplay">กำลังโหลด...</p>
+                    <p class="text-xs text-gray-400 truncate" id="staffRoleDisplay">...</p>
                 </div>
             </div>
-            <a href="#" onclick="logout()" class="text-gray-400 hover:text-white transition cursor-pointer">
+            <button onclick="logout()" title="ออกจากระบบ" class="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition cursor-pointer shrink-0">
                 <i class='bx bx-log-out text-xl'></i>
-            </a>
+            </button>
         </div>
     </aside>
 
     <!-- ================= Main Content ================= -->
     <main class="flex-1 flex flex-col h-screen w-full relative">
-
-        <div id="loadingOverlay" class="absolute inset-0 bg-white/80 z-50 flex flex-col items-center justify-center backdrop-blur-sm">
-            <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-            <p class="text-gray-600 font-medium" id="loadingText">กำลังโหลดข้อมูลผู้ใช้งาน...</p>
-        </div>
         
         <!-- Topbar -->
         <header class="bg-white px-4 md:px-8 py-4 flex items-center justify-between border-b border-gray-100 shadow-sm z-10 shrink-0">
             <div class="flex items-center gap-3">
-                <button class="md:hidden text-gray-600 hover:text-primary transition flex items-center" onclick="toggleSidebar()">
+                <button class="lg:hidden text-gray-600 hover:text-primary transition flex items-center" onclick="toggleSidebar()">
                     <i class='bx bx-menu text-3xl'></i>
                 </button>
                 <h2 class="text-lg md:text-2xl font-semibold">จัดการผู้ใช้งานระบบ</h2>
@@ -452,11 +455,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     <button onclick="filterStatus('approved')" id="btn-filter-approved" class="px-4 py-2 rounded-lg text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 transition">อนุมัติแล้ว</button>
                 </div>
                 <div class="flex flex-col sm:flex-row gap-3 w-full xl:w-auto">
+                    <!-- Searchable Dropdown สาขา (แบบเดียวกับ Dashboard) -->
+                    <div class="relative w-full sm:w-auto shrink-0">
+                        <button type="button" id="branchDropdownBtn" onclick="toggleBranchFilterDropdown(event)" class="w-full sm:w-auto h-11 sm:h-10 bg-white border border-gray-300 text-gray-700 px-3.5 rounded-lg focus:ring-primary focus:border-primary shadow-sm flex justify-between items-center text-sm transition disabled:bg-gray-100 disabled:cursor-not-allowed">
+                            <span id="selectedBranchText" class="truncate">กำลังโหลด...</span>
+                            <i class='bx bx-chevron-down text-lg text-gray-400 shrink-0 ml-2 leading-none'></i>
+                        </button>
+
+                        <!-- เมนู Dropdown -->
+                        <div id="branchDropdownMenu" class="hidden absolute left-0 sm:left-auto sm:right-0 z-50 w-full sm:w-60 min-w-[220px] mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl">
+                            <div class="p-2 border-b border-gray-100">
+                                <div class="relative">
+                                    <i class='bx bx-search absolute left-3 top-2.5 text-gray-400'></i>
+                                    <input type="text" id="branchSearchInput" onkeyup="filterBranchDropdownList()" class="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-1 focus:ring-primary" placeholder="ค้นหาสาขา...">
+                                </div>
+                            </div>
+                            <ul id="branchFilterList" class="max-h-52 overflow-y-auto py-1">
+                                <!-- รายชื่อสาขาจะถูกสร้างด้วย JS -->
+                            </ul>
+                        </div>
+                    </div>
+
                     <div class="relative w-full sm:w-64 flex items-center">
                       <i class='bx bx-search absolute left-3 text-gray-400 text-lg pointer-events-none'></i>
-                      <input type="text" id="searchInput" onkeyup="searchUser()" class="w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary outline-none text-sm shadow-sm" placeholder="ค้นหาชื่อ หรือ อีเมล...">
+                      <input type="text" id="searchInput" onkeyup="searchUser()" class="w-full h-11 sm:h-10 pl-10 pr-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary outline-none text-sm shadow-sm" placeholder="ค้นหาชื่อ หรือ อีเมล...">
                     </div>
-                    <button onclick="openModal('addModal')" class="bg-primary hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium shadow-sm transition flex items-center justify-center gap-2 whitespace-nowrap">
+                    <button onclick="openModal('addModal')" class="h-11 sm:h-10 bg-primary hover:bg-indigo-700 text-white px-4 rounded-lg font-medium shadow-sm transition flex items-center justify-center gap-2 whitespace-nowrap text-sm">
                         <i class='bx bx-user-plus text-lg'></i> เพิ่มผู้ใช้งาน
                     </button>
                 </div>
@@ -660,6 +684,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         let currentUserSession = null;
         let usersData = [];
         let branchesData = [];
+        let branchFilterArray = [];
+        let currentSelectedBranchFilter = '';
         let currentFilter = 'all';
 
         // ฟังก์ชันส่ง Request ไปยัง manageuser.php เอง
@@ -744,10 +770,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 return false;
             }
 
-            const sidebarName = document.getElementById('sidebarUserName');
-            const sidebarRole = document.getElementById('sidebarUserRole');
+            const sidebarName = document.getElementById('staffNameDisplay');
+            const sidebarRole = document.getElementById('staffRoleDisplay');
             if (sidebarName) sidebarName.innerText = currentUserSession.name;
             if (sidebarRole) sidebarRole.innerText = currentUserSession.role.toUpperCase();
+
+            const adminMenu = document.getElementById('adminSidebarMenu');
+            if (adminMenu) {
+                adminMenu.classList.remove('hidden');
+                adminMenu.classList.add('flex');
+            }
 
             return true;
         }
@@ -781,7 +813,91 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             }
         }
 
-        // Custom Dropdown Logic
+        // ---------------- Searchable Dropdown สาขา (แบบเดียวกับ Dashboard) ----------------
+        function toggleBranchFilterDropdown(e) {
+            e.stopPropagation();
+            const btn = document.getElementById('branchDropdownBtn');
+            if (btn && btn.disabled) return;
+            const menu = document.getElementById('branchDropdownMenu');
+            menu.classList.toggle('hidden');
+            if (!menu.classList.contains('hidden')) {
+                document.getElementById('branchSearchInput').focus();
+            }
+        }
+
+        function closeBranchFilterIfClickedOutside(e) {
+            const menu = document.getElementById('branchDropdownMenu');
+            const btn = document.getElementById('branchDropdownBtn');
+            if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
+                menu.classList.add('hidden');
+            }
+        }
+
+        function selectBranchFilter(branchCode, branchName) {
+            currentSelectedBranchFilter = branchCode;
+            document.getElementById('selectedBranchText').innerText = (branchCode === '') ? 'ทั้งหมด (ทุกสาขา)' : branchName;
+            document.getElementById('branchDropdownMenu').classList.add('hidden');
+            document.getElementById('branchSearchInput').value = '';
+
+            filterBranchDropdownList();
+            renderTable();
+        }
+
+        function filterBranchDropdownList() {
+            const keyword = document.getElementById('branchSearchInput').value.toLowerCase();
+            const listEl = document.getElementById('branchFilterList');
+            listEl.innerHTML = '';
+
+            const filtered = branchFilterArray.filter(b =>
+                b.name.toLowerCase().includes(keyword) || b.code.toLowerCase().includes(keyword)
+            );
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<li class="px-4 py-3 text-sm text-gray-500 text-center">ไม่พบสาขา</li>`;
+                return;
+            }
+
+            filtered.forEach(branch => {
+                const isSelected = branch.code === currentSelectedBranchFilter;
+                const display = branch.name + (branch.status === 'ปิด' ? ' (ปิด)' : '');
+                const safeName = branch.name.replace(/'/g, "\\'");
+
+                listEl.innerHTML += `
+                    <li onclick="selectBranchFilter('${branch.code}', '${safeName}')" class="px-4 py-2.5 text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer flex justify-between items-center transition ${isSelected ? 'bg-indigo-50 text-indigo-700 font-medium' : ''}">
+                        <span class="truncate">${display}</span>
+                        ${isSelected ? "<i class='bx bx-check text-lg shrink-0'></i>" : ""}
+                    </li>
+                `;
+            });
+        }
+
+        function initBranchFilterDropdown() {
+            const btn = document.getElementById('branchDropdownBtn');
+            const textEl = document.getElementById('selectedBranchText');
+            branchFilterArray = [];
+
+            if (branchesData && branchesData.length > 0) {
+                branchFilterArray.push({ code: '', name: 'ทั้งหมด', status: 'เปิด' });
+                branchesData.forEach(b => {
+                    branchFilterArray.push({
+                        code: b.code,
+                        name: b.name,
+                        status: b.status ? String(b.status).trim() : 'เปิด'
+                    });
+                });
+                currentSelectedBranchFilter = '';
+                textEl.innerText = 'ทั้งหมด (ทุกสาขา)';
+                btn.disabled = false;
+            } else {
+                currentSelectedBranchFilter = '';
+                textEl.innerText = 'ไม่มีข้อมูลสาขา';
+                btn.disabled = true;
+            }
+
+            filterBranchDropdownList();
+        }
+
+        // Custom Dropdown Logic (สำหรับ Modal เพิ่ม/แก้ไข)
         function toggleDropdown(id) {
             const el = document.getElementById(id);
             if (el.classList.contains('visible')) {
@@ -869,6 +985,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         return codeA.localeCompare(codeB);
                     });
 
+                    initBranchFilterDropdown();
                     buildBranchCheckboxes('addBranchesList', 'addBranchesText');
                     buildBranchCheckboxes('editBranchesList', 'editBranchesText');
                 }
@@ -890,6 +1007,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             } catch (err) {
                 showToast('เกิดข้อผิดพลาดในการโหลดข้อมูล: ' + err.message, true);
             } finally {
+                // รอให้ฟอนต์และไอคอน Boxicons โหลดเสร็จก่อนปิดหน้า Loading
+                await document.fonts.ready;
                 setLoading(false);
             }
         }
@@ -902,11 +1021,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             let filtered = usersData.filter(user => {
                 const matchStatus = currentFilter === 'all' || user.status === currentFilter;
+                const userBranchArr = user.branches ? user.branches.split(',').map(b => b.trim()) : [];
+                const matchBranch = currentSelectedBranchFilter === '' || userBranchArr.includes(currentSelectedBranchFilter);
                 const matchSearch = (user.name && user.name.toLowerCase().includes(searchTerm)) || 
                                     (user.username && user.username.toLowerCase().includes(searchTerm)) || 
                                     (user.email && user.email.toLowerCase().includes(searchTerm)) ||
                                     (user.branches && user.branches.toLowerCase().includes(searchTerm));
-                return matchStatus && matchSearch;
+                return matchStatus && matchBranch && matchSearch;
             });
 
             if (filtered.length === 0) {
