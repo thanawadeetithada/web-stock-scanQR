@@ -22,7 +22,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $username        = trim($_POST['username'] ?? ($_SESSION['username'] ?? ''));
         $userBranchesStr = trim($_POST['userBranchesStr'] ?? ($_SESSION['branch'] ?? ''));
 
-        // ดึงข้อมูลสิทธิ์สาขาล่าสุดจากตาราง users เพื่อป้องกันค่าใน localStorage ไม่อัปเดต
         if ($userId !== '' || $username !== '') {
             $stmtUser = $conn->prepare("SELECT userrole, branches FROM users WHERE user_code = ? OR LOWER(username) = LOWER(?) LIMIT 1");
             if ($stmtUser) {
@@ -41,7 +40,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
         $userBranchArray = $userBranchesStr !== '' ? array_map('trim', explode(',', $userBranchesStr)) : [];
 
-        // รองรับกรณี status เป็น NULL หรือค่าว่าง (ไม่นับว่าปิด)
         $result = $conn->query("SELECT branch_id AS id, branch_name AS name FROM branches WHERE (status IS NULL OR TRIM(status) != 'ปิด') ORDER BY branch_id ASC");
         if (!$result) {
             echo json_encode(['success' => false, 'message' => $conn->error]);
@@ -62,20 +60,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         exit;
     }
 
-    // 3. ดึงข้อมูลสินค้าตามสาขา
+    // 3. ดึงข้อมูลสินค้าตามสาขา (รวมสินค้าหมดสต๊อก โดยเรียงไว้ท้ายสุด)
     if ($action === 'getProductsForPOS') {
         $branchName = trim($_POST['branchName'] ?? '');
         $sql = "SELECT 
                     sku, 
                     MAX(category) AS category, 
                     MAX(product_name) AS name, 
+                    MAX(description) AS description,
+                    MAX(image_url) AS image_url,
                     SUM(qty) AS stock, 
                     MAX(price) AS price, 
                     MAX(barcode) AS barcode
                 FROM stocks 
-                WHERE branch_id = ? AND qty > 0 
+                WHERE branch_id = ?
                 GROUP BY sku
-                ORDER BY MAX(id) DESC";
+                ORDER BY CASE WHEN SUM(qty) > 0 THEN 0 ELSE 1 END ASC, MAX(id) DESC";
         $stmt = $conn->prepare($sql);
         if (!$stmt) {
             echo json_encode(['success' => false, 'message' => $conn->error]);
@@ -88,12 +88,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $products = [];
         while ($row = $result->fetch_assoc()) {
             $products[] = [
-                'sku'      => (string)$row['sku'],
-                'category' => (string)($row['category'] ?? ''),
-                'name'     => (string)$row['name'],
-                'stock'    => (float)$row['stock'],
-                'price'    => (float)$row['price'],
-                'barcode'  => (string)($row['barcode'] ?? '')
+                'sku'         => (string)$row['sku'],
+                'category'    => (string)($row['category'] ?? ''),
+                'name'        => (string)$row['name'],
+                'description' => (string)($row['description'] ?? ''),
+                'image_url'   => (string)($row['image_url'] ?? ''),
+                'stock'       => (float)$row['stock'],
+                'price'       => (float)$row['price'],
+                'barcode'     => (string)($row['barcode'] ?? '')
             ];
         }
         $stmt->close();
@@ -229,9 +231,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $stmtUpdate->close();
             }
 
-            $txId        = 'TXN-' . date('ymdHis');
+            $txId        = 'PO-' . date('ymdHis');
             $createdAt   = date('Y-m-d H:i:s');
-            $displayDate = date('m/d/Y H:i:s');
+            $thaiMonths  = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            $displayDate = date('j') . ' ' . $thaiMonths[(int)date('n')] . ' ' . date('Y');
             $userCode    = (string)$data['staffId'];
             $subtotal    = (float)$data['subtotal'];
             $discount    = (float)$data['discount'];
@@ -290,7 +293,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     <!-- Google Fonts: Prompt -->
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
-    <!-- Boxicons (เปลี่ยนเป็น jsDelivr เพื่อความเร็วและเสถียร) -->
+    <!-- Boxicons -->
     <link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
 
     <!-- HTML5 QRCode Library -->
@@ -320,37 +323,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        #reader button { background-color: #5B4EFA; color: white; padding: 6px 12px; border-radius: 6px; margin: 5px; cursor: pointer; }
-        #reader select { padding: 6px; border-radius: 6px; border: 1px solid #ccc; margin: 5px; }
-        #reader { width: 100%; border: none !important; }
-        #reader video { object-fit: cover; border-radius: 8px; }
+        #reader { width: 100%; border: none !important; border-radius: 12px; overflow: hidden; background: #151a25; }
+        #reader video { object-fit: cover; border-radius: 12px; }
 
         @media print {
-            @page { margin: 0; }
-            body { margin: 0; background-color: #ffffff; }
+            @page { size: A4; margin: 0; }
+            html, body { height: auto !important; overflow: visible !important; margin: 0; background-color: #ffffff; }
             #sidebar, #sidebarOverlay, main, #scannerModal, #loadingOverlay { display: none !important; }
             #successModal {
                 position: static !important;
-                display: flex !important;
-                justify-content: center !important;
-                align-items: flex-start !important;
+                display: block !important;
                 background: transparent !important;
                 backdrop-filter: none !important;
-                padding: 10mm 0 !important;
+                padding: 12mm !important;
                 width: 100% !important;
             }
             #successModal > div {
                 box-shadow: none !important;
-                margin: 0 !important; 
+                border-radius: 0 !important;
+                margin: 0 !important;
                 width: 100% !important;
-                max-width: 95% !important;
+                max-width: 100% !important;
+                max-height: none !important;
+                overflow: visible !important;
             }
         }
     </style>
 </head>
 <body class="flex h-[100dvh] overflow-hidden text-gray-800 relative" onclick="closeDropdownIfClickedOutside(event)">
 
-    <!-- Loading Overlay (บังทั้งหน้าจอรวม Sidebar ระหว่างรอโหลดข้อมูลและไอคอน) -->
+    <!-- Loading Overlay -->
     <div id="loadingOverlay" class="fixed inset-0 bg-white/90 z-[60] flex flex-col items-center justify-center backdrop-blur-sm">
         <svg class="animate-spin h-12 w-12 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -453,7 +455,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             </div>
             
             <div class="flex items-center justify-end gap-2 md:gap-4 flex-1 min-w-0">
-                <!-- Searchable Dropdown สาขา (รูปแบบเดียวกับ Dashboard) -->
+                <!-- Searchable Dropdown สาขา -->
                 <div class="relative w-auto max-w-[48vw] sm:max-w-[260px] shrink-0">
                     <button type="button" id="branchDropdownBtn" onclick="toggleBranchDropdown(event)" class="w-auto max-w-full h-9 bg-white border border-gray-300 text-gray-700 px-3.5 rounded-xl focus:ring-primary focus:border-primary shadow-sm flex justify-between items-center text-xs sm:text-sm transition disabled:bg-gray-100 disabled:cursor-not-allowed">
                         <span id="selectedBranchText" class="truncate">กำลังโหลด...</span>
@@ -467,9 +469,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                 <input type="text" id="branchSearchInput" onkeyup="filterBranches()" class="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-1 focus:ring-primary" placeholder="ค้นหาสาขา...">
                             </div>
                         </div>
-                        <ul id="branchList" class="max-h-52 overflow-y-auto py-1">
-                            <!-- รายชื่อสาขาจะถูกสร้างด้วย JS -->
-                        </ul>
+                        <ul id="branchList" class="max-h-52 overflow-y-auto py-1"></ul>
                     </div>
                 </div>
 
@@ -491,7 +491,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         </div>
                         <input type="text" id="searchInput" class="block w-full pl-8 md:pl-10 pr-2 md:pr-3 py-2 md:py-3 text-base sm:text-sm md:text-base border border-gray-300 rounded-lg focus:ring-primary focus:border-primary shadow-sm outline-none" placeholder="สแกนรหัส, SKU, ชื่อสินค้า">
                     </div>
-                    <button onclick="goToScanner()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 md:px-4 rounded-lg shadow-sm transition border border-gray-300 flex items-center justify-center shrink-0" title="สแกนด้วยกล้อง">
+                    <button onclick="openScannerModal()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 md:px-4 rounded-lg shadow-sm transition border border-gray-300 flex items-center justify-center shrink-0" title="สแกนด้วยกล้อง">
                         <i class='bx bx-camera text-lg md:text-2xl'></i>
                     </button>
                     <button onclick="searchAndAddBtn()" class="bg-primary hover:bg-indigo-700 text-white px-3.5 md:px-6 text-xs sm:text-sm md:text-base rounded-lg font-medium shadow-sm transition shrink-0">เพิ่ม</button>
@@ -501,7 +501,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 <div class="flex flex-row justify-between items-center mb-2.5 md:mb-4 gap-2">
                     <h3 class="text-xs md:text-sm font-medium text-gray-600 shrink-0 hidden sm:block">เลือกด่วน (สินค้าใหม่)</h3>
                     <div class="flex items-center gap-1.5 md:gap-2 w-full sm:w-auto justify-between sm:justify-end">
-                        <!-- Searchable Dropdown หมวดหมู่ (รูปแบบเดียวกับ Dropdown สาขา) -->
+                        <!-- Searchable Dropdown หมวดหมู่ -->
                         <div class="relative flex-1 sm:flex-none w-auto sm:max-w-[220px]">
                             <button type="button" id="categoryDropdownBtn" onclick="toggleCategoryDropdown(event)" class="w-full sm:w-auto sm:min-w-[140px] max-w-full h-9 bg-white border border-gray-300 text-gray-700 px-3.5 rounded-xl focus:ring-primary focus:border-primary shadow-sm flex justify-between items-center text-xs sm:text-sm transition">
                                 <span id="selectedCategoryText" class="truncate">ทุกหมวดหมู่</span>
@@ -515,9 +515,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                         <input type="text" id="categorySearchInput" onkeyup="filterCategoriesList()" class="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-1 focus:ring-primary" placeholder="ค้นหาหมวดหมู่...">
                                     </div>
                                 </div>
-                                <ul id="categoryList" class="max-h-52 overflow-y-auto py-1">
-                                    <!-- รายชื่อหมวดหมู่จะถูกสร้างด้วย JS -->
-                                </ul>
+                                <ul id="categoryList" class="max-h-52 overflow-y-auto py-1"></ul>
                             </div>
                         </div>
 
@@ -580,63 +578,126 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         </div>
     </main>
 
-    <!-- Success Modal -->
-    <div id="successModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 backdrop-blur-sm transition-opacity p-4">
-        <div class="bg-white rounded-xl shadow-2xl w-full max-w-[380px] md:max-w-[400px] overflow-hidden print:w-full print:max-w-[400px]">
-            <div class="bg-green-500 p-4 border-b flex justify-between items-center text-white print:hidden">
-                <h3 class="font-bold flex items-center">
-                    <i class='bx bx-check-circle text-xl mr-2'></i> ทำรายการสำเร็จ
+    <!-- ================= Barcode Scanner Modal ================= -->
+    <div id="scannerModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50 backdrop-blur-sm p-4" onclick="closeScannerModal()">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden" onclick="event.stopPropagation()">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class='bx bx-barcode-reader text-2xl text-primary'></i>
+                    <div>
+                        <h3 class="font-bold text-gray-800 text-base">สแกนบาร์โค้ดสินค้า</h3>
+                        <p class="text-[11px] text-gray-400">ส่องกล้องไปที่บาร์โค้ดหรือ QR Code เพื่อเพิ่มลงตะกร้า</p>
+                    </div>
+                </div>
+                <button type="button" aria-label="ปิดกล้อง" onclick="closeScannerModal()" class="text-gray-400 hover:text-gray-600 p-1">
+                    <i class='bx bx-x text-2xl'></i>
+                </button>
+            </div>
+            <div class="p-4 bg-gray-50">
+                <div id="reader" class="min-h-[260px] flex items-center justify-center"></div>
+            </div>
+            <div class="p-4 border-t border-gray-100 flex justify-end gap-2 bg-white">
+                <button type="button" onclick="closeScannerModal()" class="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-medium transition">
+                    ปิดกล้อง
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= PO / Receipt Modal (รูปแบบใบออเดอร์สั่งซื้อตามตัวอย่าง) ================= -->
+    <div id="successModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 backdrop-blur-sm transition-opacity p-3 sm:p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden">
+            <!-- แถบสถานะด้านบน (ซ่อนตอนพิมพ์) -->
+            <div class="bg-green-500 px-5 py-3.5 flex justify-between items-center text-white shrink-0 print:hidden">
+                <h3 class="font-bold flex items-center text-sm sm:text-base">
+                    <i class='bx bx-check-circle text-xl mr-2'></i> ทำรายการสำเร็จ — ออเดอร์สั่งซื้อ (PO)
                 </h3>
-                <button onclick="closeModal()" class="text-white/80 hover:text-white text-2xl">
+                <button onclick="closeModal()" class="text-white/80 hover:text-white text-2xl leading-none">
                     <i class='bx bx-x'></i>
                 </button>
             </div>
-            
-            <div class="p-5 sm:p-6 print:px-4 print:pt-4 print:pb-0">
-                <div class="text-center mb-4">
-                    <h2 class="font-bold text-xl tracking-wider text-gray-800">STOCKFLOW POS</h2>
-                    <p class="text-sm text-gray-500" id="receiptBranch">สาขา</p>
-                    <p class="text-xs text-gray-500">ใบเสร็จรับเงิน</p>
-                </div>
-                
-                <div class="border-t border-b border-dashed border-gray-300 py-3 text-sm space-y-1 mb-4">
-                    <p><span class="text-gray-500">รหัสอ้างอิง:</span> <span id="receiptRef" class="font-mono">TXN-000000</span></p>
-                    <p><span class="text-gray-500">วันที่:</span> <span id="receiptDate">YYYY-MM-DD HH:MM</span></p>
-                    <p><span class="text-gray-500">พนักงาน:</span> <span id="receiptStaff">แอดมิน A</span></p>
+
+            <!-- เนื้อหาใบ PO -->
+            <div class="p-5 sm:p-8 overflow-y-auto flex-1 bg-white text-gray-900 print:p-0 print:overflow-visible">
+                <!-- ส่วนหัวเอกสาร ซ้าย-ขวา -->
+                <div class="flex flex-col sm:flex-row justify-between items-start gap-6 mb-8">
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">ออเดอร์สั่งซื้อ</h1>
+                        <p class="text-sm font-semibold text-gray-700 mt-1" id="receiptBranch">สาขา</p>
+                    </div>
+
+                    <div class="w-full sm:w-auto sm:min-w-[300px] text-xs sm:text-sm space-y-2">
+                        <div class="grid grid-cols-[1fr_auto] gap-x-6 items-start">
+                            <div>
+                                <div class="font-semibold text-gray-800">หมายเลขใบสั่งซื้อ:</div>
+                                <div class="text-[11px] italic text-gray-500">กรุณาใส่หมายเลขนี้ลงในเอกสารทั้งหมด</div>
+                            </div>
+                            <div class="font-mono font-semibold text-gray-900 text-right" id="receiptRef">PO-000000</div>
+                        </div>
+                        <div class="grid grid-cols-[1fr_auto] gap-x-6">
+                            <div class="font-semibold text-gray-800">วันที่เปิดใบสั่งซื้อ:</div>
+                            <div class="text-gray-800 text-right" id="receiptDate">-</div>
+                        </div>
+                        <div class="grid grid-cols-[1fr_auto] gap-x-6">
+                            <div class="font-semibold text-gray-800">พนักงานผู้ทำรายการ:</div>
+                            <div class="text-gray-800 text-right" id="receiptStaff">-</div>
+                        </div>
+                        <div class="grid grid-cols-[1fr_auto] gap-x-6">
+                            <div class="font-semibold text-gray-800">จำนวนที่สั่งซื้อทั้งหมด:</div>
+                            <div class="font-semibold text-gray-900 text-right" id="receiptTotalQty">0</div>
+                        </div>
+                    </div>
                 </div>
 
-                <div id="receiptItems" class="text-sm mb-4 space-y-2 max-h-48 overflow-y-auto"></div>
+                <!-- ตารางรายการสินค้า -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                        <thead>
+                            <tr class="border-b-2 border-gray-900 text-gray-800">
+                                <th class="py-2.5 pr-3 font-semibold w-12">ลำดับ</th>
+                                <th class="py-2.5 px-2 font-semibold">คำอธิบาย</th>
+                                <th class="py-2.5 px-2 font-semibold text-right w-24">จำนวน</th>
+                                <th class="py-2.5 px-2 font-semibold text-right w-28">ราคา/หน่วย (THB)</th>
+                                <th class="py-2.5 pl-2 font-semibold text-right w-28">รวมทั้งสิ้น (THB)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="receiptItems" class="divide-y divide-gray-100 border-b-2 border-gray-900">
+                            <!-- แทรกด้วย JS -->
+                        </tbody>
+                    </table>
+                </div>
 
-                <div class="border-t border-dashed border-gray-300 pt-3 text-sm space-y-1 mb-6">
-                    <div class="flex justify-between">
-                        <span>ยอดรวมสุทธิ:</span>
-                        <span id="receiptSubtotal">฿0.00</span>
-                    </div>
-                    <div id="receiptDiscountArea" class="flex justify-between text-red-500 hidden">
-                        <span>ส่วนลด:</span>
-                        <span id="receiptDiscount">-฿0.00</span>
-                    </div>
-                    <div class="flex justify-between font-bold text-base mt-2 text-gray-800">
-                        <span>ยอดชำระสุทธิ:</span>
-                        <span id="receiptTotal" class="text-primary">฿0.00</span>
+                <!-- สรุปยอดด้านล่างขวา -->
+                <div class="mt-5 flex justify-end">
+                    <div class="w-full sm:w-72 text-xs sm:text-sm space-y-1.5">
+                        <div class="flex justify-between text-gray-700">
+                            <span>ยอดรวมย่อย:</span>
+                            <span id="receiptSubtotal" class="font-mono">0.00</span>
+                        </div>
+                        <div id="receiptDiscountArea" class="flex justify-between text-red-600 hidden">
+                            <span>ส่วนลด:</span>
+                            <span id="receiptDiscount" class="font-mono">-0.00</span>
+                        </div>
+                        <div class="flex justify-between font-bold text-sm sm:text-base text-gray-900 pt-2 border-t border-gray-300">
+                            <span>ยอดชำระสุทธิ (THB):</span>
+                            <span id="receiptTotal" class="font-mono">0.00</span>
+                        </div>
                     </div>
                 </div>
-                
-                <p class="text-center text-xs text-gray-500 mb-6 print:mb-0">ขอบคุณที่ใช้บริการ!</p>
+            </div>
 
-                <div class="flex space-x-3 print:hidden">
-                    <button onclick="closeModal()" class="flex-1 py-2.5 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm font-medium transition">ขายสินค้าใหม่</button>
-                    <button onclick="window.print()" class="flex-1 py-2.5 bg-primary hover:bg-indigo-700 text-white rounded-lg text-sm font-medium flex items-center justify-center transition">
-                        <i class='bx bx-printer mr-2 text-lg'></i> พิมพ์
-                    </button>
-                </div>
+            <!-- ปุ่มด้านล่าง (ซ่อนตอนพิมพ์) -->
+            <div class="px-5 py-4 border-t border-gray-100 bg-gray-50 flex flex-col-reverse sm:flex-row justify-end gap-2.5 shrink-0 print:hidden">
+                <button onclick="closeModal()" class="w-full sm:w-auto px-5 py-2.5 border border-gray-300 bg-white rounded-xl text-gray-700 hover:bg-gray-100 text-sm font-medium transition">ขายสินค้าใหม่</button>
+                <button onclick="window.print()" class="w-full sm:w-auto px-6 py-2.5 bg-primary hover:bg-indigo-700 text-white rounded-xl text-sm font-medium flex items-center justify-center transition shadow-sm">
+                    <i class='bx bx-printer mr-2 text-lg'></i> พิมพ์ใบออเดอร์ (PO)
+                </button>
             </div>
         </div>
     </div>
 
     <!-- JavaScript Logic -->
     <script>
-        // ฟังก์ชันส่ง Request ไปยัง POS.php เอง
         async function postToSelf(action, params = {}) {
             const formData = new URLSearchParams();
             formData.append('action', action);
@@ -740,7 +801,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         let currentPage = 1;
         const itemsPerPage = 9;
 
-        // ---------------- Dropdown สาขา (แบบเดียวกับ Dashboard) ----------------
+        // ---------------- Dropdown สาขา ----------------
         function toggleBranchDropdown(e) {
             e.stopPropagation();
             const btn = document.getElementById('branchDropdownBtn');
@@ -756,7 +817,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             }
         }
 
-        // ---------------- Dropdown หมวดหมู่ (แบบเดียวกับ Dropdown สาขา) ----------------
+        // ---------------- Dropdown หมวดหมู่ ----------------
         function toggleCategoryDropdown(e) {
             e.stopPropagation();
             const branchMenu = document.getElementById('branchDropdownMenu');
@@ -1014,7 +1075,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             try {
                 const res = await postToSelf('getProductsForPOS', { branchName: currentBranch });
 
-                // รอให้ฟอนต์และไอคอน Boxicons โหลดเสร็จก่อนปิดหน้า Loading
                 await document.fonts.ready;
 
                 loadingOverlay.classList.add('hidden');
@@ -1065,6 +1125,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 filteredProducts = allProducts.filter(p => p.category === currentCategory);
             }
 
+            // เรียงสินค้าที่หมดสต๊อกไว้ท้ายสุดเสมอ
+            filteredProducts.sort((a, b) => {
+                const aOut = a.stock <= 0 ? 1 : 0;
+                const bOut = b.stock <= 0 ? 1 : 0;
+                return aOut - bOut;
+            });
+
             currentPage = 1;
             renderProducts();
         }
@@ -1086,24 +1153,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             const paginatedProducts = filteredProducts.slice(startIndex, endIndex);
 
             paginatedProducts.forEach(product => {
+                const isOutOfStock = product.stock <= 0;
                 const card = document.createElement('div');
-                card.className = 'bg-white p-2.5 md:p-4 rounded-xl shadow-sm border border-gray-100 hover:border-primary hover:shadow-md transition cursor-pointer flex flex-col justify-between h-full';
-                card.onclick = () => addToCart(product.sku);
 
-                const categoryBadge = product.category ? `<div class="text-[9px] bg-indigo-50 text-indigo-500 px-1.5 py-0.5 rounded inline-block mb-1">${product.category}</div>` : '';
+                if (isOutOfStock) {
+                    card.className = 'bg-gray-50 p-2.5 md:p-3.5 rounded-xl border border-gray-200 opacity-60 grayscale cursor-not-allowed select-none flex flex-col justify-between h-full';
+                } else {
+                    card.className = 'bg-white p-2.5 md:p-3.5 rounded-xl shadow-sm border border-gray-100 hover:border-primary hover:shadow-md transition cursor-pointer flex flex-col justify-between h-full';
+                    card.onclick = () => addToCart(product.sku);
+                }
+
+                const categoryBadge = product.category
+                    ? `<span class="text-[9px] bg-indigo-50 text-indigo-500 px-1.5 py-0.5 rounded inline-block truncate max-w-full">${product.category}</span>`
+                    : '';
+
+                const thumbHtml = product.image_url
+                    ? `<img src="${product.image_url}" alt="${product.name}" class="w-11 h-11 md:w-14 md:h-14 rounded-lg object-cover border border-gray-100 shrink-0 bg-gray-50">`
+                    : `<div class="w-11 h-11 md:w-14 md:h-14 rounded-lg bg-gray-100 text-gray-300 flex items-center justify-center shrink-0"><i class='bx bx-image text-xl md:text-2xl'></i></div>`;
+
+                const descHtml = product.description
+                    ? `<div class="text-[10px] md:text-xs text-gray-400 line-clamp-1 mb-1.5" title="${product.description.replace(/"/g, '&quot;')}">${product.description}</div>`
+                    : '';
+
+                const stockBadge = isOutOfStock
+                    ? `<div class="text-[9px] md:text-xs bg-red-100 text-red-600 font-semibold px-1.5 md:px-2 py-0.5 rounded-full whitespace-nowrap">สินค้าหมด</div>`
+                    : `<div class="text-[9px] md:text-xs bg-gray-100 text-gray-600 px-1.5 md:px-2 py-0.5 rounded-full whitespace-nowrap">${product.stock} ชิ้น</div>`;
 
                 card.innerHTML = `
                     <div>
-                        <div class="flex justify-between items-start mb-0.5 md:mb-1">
-                            <div class="text-[9px] md:text-xs text-gray-400 font-mono truncate mr-1">${product.sku}</div>
-                            ${product.barcode ? `<i class='bx bx-barcode text-gray-300 text-[10px] md:text-sm' title="${product.barcode}"></i>` : ''}
+                        <div class="flex items-start gap-2 md:gap-2.5 mb-1.5">
+                            ${thumbHtml}
+                            <div class="min-w-0 flex-1">
+                                <div class="flex justify-between items-center gap-1 mb-0.5">
+                                    <div class="text-[9px] md:text-[11px] text-gray-400 font-mono truncate">${product.sku}</div>
+                                    ${product.barcode ? `<i class='bx bx-barcode text-gray-300 text-[10px] md:text-xs shrink-0' title="${product.barcode}"></i>` : ''}
+                                </div>
+                                ${categoryBadge}
+                            </div>
                         </div>
-                        ${categoryBadge}
-                        <div class="font-medium text-xs md:text-base text-gray-800 mb-1 md:mb-2 line-clamp-2 leading-snug">${product.name}</div>
+                        <div class="font-medium text-xs md:text-sm text-gray-800 mb-0.5 line-clamp-2 leading-snug">${product.name}</div>
+                        ${descHtml}
                     </div>
                     <div class="flex justify-between items-end border-t border-gray-50 pt-1.5 md:pt-2 mt-auto">
-                        <div class="text-sm md:text-lg font-bold text-primary">฿${product.price.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}</div>
-                        <div class="text-[9px] md:text-xs bg-gray-100 text-gray-600 px-1.5 md:px-2 py-0.5 md:py-1 rounded-full whitespace-nowrap">${product.stock} ชิ้น</div>
+                        <div class="text-sm md:text-base font-bold ${isOutOfStock ? 'text-gray-400' : 'text-primary'}">฿${product.price.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}</div>
+                        ${stockBadge}
                     </div>
                 `;
                 container.appendChild(card);
@@ -1138,16 +1231,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
 
         function searchAndAddProduct(keyword) {
-            if (!keyword) return;
-            keyword = keyword.toLowerCase();
+            if (!keyword) return false;
+            const lowerKey = keyword.toLowerCase();
             const product = allProducts.find(p =>
-                p.sku.toLowerCase() === keyword ||
-                (p.barcode && p.barcode.toLowerCase() === keyword) ||
-                (p.name && p.name.toLowerCase() === keyword)
+                p.sku.toLowerCase() === lowerKey ||
+                (p.barcode && p.barcode.toLowerCase() === lowerKey) ||
+                (p.name && p.name.toLowerCase() === lowerKey)
             );
 
             if (product) {
+                if (product.stock <= 0) {
+                    Swal.fire({ icon: 'error', title: 'สินค้าหมดสต๊อก', text: `${product.name} หมดจากสต๊อกแล้ว`, timer: 2000, showConfirmButton: false });
+                    return false;
+                }
                 addToCart(product.sku);
+                return true;
             } else {
                 Swal.fire({
                     icon: 'warning',
@@ -1156,12 +1254,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     timer: 2500,
                     showConfirmButton: false
                 });
+                return false;
             }
         }
 
         function addToCart(sku) {
             const product = allProducts.find(p => p.sku === sku);
-            if (!product) return;
+            if (!product || product.stock <= 0) return;
 
             const existingItem = cart.find(item => item.sku === sku);
             if (existingItem) {
@@ -1171,10 +1270,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 }
                 existingItem.qty += 1;
             } else {
-                if (product.stock < 1) {
-                    Swal.fire({ icon: 'error', title: 'สินค้าหมดสต๊อก', text: 'ไม่สามารถทำรายการได้', timer: 2000, showConfirmButton: false });
-                    return;
-                }
                 cart.push({ ...product, qty: 1 });
             }
             renderCart();
@@ -1192,7 +1287,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 const product = allProducts.find(p => p.sku === sku);
                 const newQty = cart[itemIndex].qty + change;
 
-                if (newQty > product.stock) {
+                if (product && newQty > product.stock) {
                     Swal.fire({ icon: 'error', title: 'สต๊อกไม่เพียงพอ', text: `สินค้า ${product.name} มีจำกัดแค่ ${product.stock} ชิ้น`, timer: 2000, showConfirmButton: false });
                     return;
                 }
@@ -1315,35 +1410,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             }
         }
 
+        function formatNum(num) {
+            return parseFloat(num || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        }
+
         function showReceipt(receipt) {
             document.getElementById('receiptBranch').innerText = receipt.branch;
             document.getElementById('receiptDate').innerText = receipt.date;
             document.getElementById('receiptRef').innerText = receipt.txId;
             document.getElementById('receiptStaff').innerText = receipt.staff;
 
+            const totalQty = receipt.cart.reduce((sum, item) => sum + parseFloat(item.qty || 0), 0);
+            document.getElementById('receiptTotalQty').innerText = totalQty.toLocaleString();
+
             const receiptItemsContainer = document.getElementById('receiptItems');
             receiptItemsContainer.innerHTML = '';
 
-            receipt.cart.forEach(item => {
+            receipt.cart.forEach((item, index) => {
                 const totalItemPrice = item.price * item.qty;
                 receiptItemsContainer.innerHTML += `
-                    <div class="flex justify-between">
-                        <span class="truncate pr-2">${item.qty}x ${item.name}</span>
-                        <span class="shrink-0">฿${totalItemPrice.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}</span>
-                    </div>
+                    <tr>
+                        <td class="py-2.5 pr-3 text-gray-600 align-top">${index + 1}</td>
+                        <td class="py-2.5 px-2 text-gray-800 align-top">
+                            <span class="font-medium">${item.name}</span>
+                            <span class="text-gray-500 text-xs ml-1">(SKU: ${item.sku})</span>
+                        </td>
+                        <td class="py-2.5 px-2 text-right font-mono text-gray-800 align-top">${parseFloat(item.qty).toLocaleString()}</td>
+                        <td class="py-2.5 px-2 text-right font-mono text-gray-700 align-top">${formatNum(item.price)}</td>
+                        <td class="py-2.5 pl-2 text-right font-mono font-medium text-gray-900 align-top">${formatNum(totalItemPrice)}</td>
+                    </tr>
                 `;
             });
 
-            document.getElementById('receiptSubtotal').innerText = `฿${receipt.subtotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+            document.getElementById('receiptSubtotal').innerText = formatNum(receipt.subtotal);
 
             if (receipt.discount > 0) {
                 document.getElementById('receiptDiscountArea').classList.remove('hidden');
-                document.getElementById('receiptDiscount').innerText = `-฿${receipt.discount.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+                document.getElementById('receiptDiscount').innerText = `-${formatNum(receipt.discount)}`;
             } else {
                 document.getElementById('receiptDiscountArea').classList.add('hidden');
             }
 
-            document.getElementById('receiptTotal').innerText = `฿${receipt.netTotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+            document.getElementById('receiptTotal').innerText = formatNum(receipt.netTotal);
 
             const modal = document.getElementById('successModal');
             modal.classList.remove('hidden');
@@ -1358,13 +1466,87 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             loadProducts();
         }
 
-        function goToScanner() {
-            const activeBranch = currentBranch;
-            if (!activeBranch) {
+        // ================= ระบบสแกนบาร์โค้ดด้วยกล้องในหน้า POS =================
+        let html5QrCode = null;
+        let isScannerRunning = false;
+        let isScanProcessing = false;
+        const beepSound = new Audio('https://www.soundjay.com/buttons/sounds/beep-07a.mp3');
+
+        function openScannerModal() {
+            if (!currentBranch) {
                 Swal.fire('แจ้งเตือน', 'กรุณารอให้โหลดสาขาเสร็จ หรือเลือกสาขาก่อนสแกน', 'warning');
                 return;
             }
-            window.location.href = 'https://thanawadeetit.github.io/web-stock/scanner-only.html?branch=' + encodeURIComponent(activeBranch);
+
+            const modal = document.getElementById('scannerModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            isScanProcessing = false;
+
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode("reader");
+            }
+
+            const config = {
+                fps: 10,
+                qrbox: { width: 250, height: 180 },
+                aspectRatio: 1.0
+            };
+
+            html5QrCode.start(
+                { facingMode: "environment" },
+                config,
+                onBarcodeScanSuccess,
+                () => {}
+            ).then(() => {
+                isScannerRunning = true;
+            }).catch(err => {
+                closeScannerModal();
+                Swal.fire({
+                    icon: 'error',
+                    title: 'ไม่สามารถเปิดกล้องได้',
+                    text: 'กรุณาอนุญาตการใช้งานกล้อง (และตรวจสอบว่าเปิดผ่าน HTTPS หรือ localhost): ' + err,
+                    confirmButtonColor: '#5B4EFA'
+                });
+            });
+        }
+
+        async function closeScannerModal() {
+            const modal = document.getElementById('scannerModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+
+            if (html5QrCode && isScannerRunning) {
+                try {
+                    await html5QrCode.stop();
+                } catch (e) {
+                    console.error('Stop scanner error:', e);
+                }
+                isScannerRunning = false;
+            }
+        }
+
+        async function onBarcodeScanSuccess(decodedText) {
+            if (isScanProcessing) return;
+            isScanProcessing = true;
+
+            beepSound.play().catch(() => {});
+            await closeScannerModal();
+
+            const cleanCode = decodedText.trim();
+            const found = searchAndAddProduct(cleanCode);
+            if (found) {
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'success',
+                    title: `เพิ่มสินค้า (${cleanCode}) ลงตะกร้าแล้ว`,
+                    showConfirmButton: false,
+                    timer: 1500
+                });
+            }
+            isScanProcessing = false;
         }
     </script>
 </body>

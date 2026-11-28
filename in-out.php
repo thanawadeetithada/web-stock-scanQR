@@ -89,6 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 throw new Exception("เกิดข้อผิดพลาดในการดึงประวัติการขาย: " . $conn->error);
             }
 
+            $thaiMonths  = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
             $historyList = [];
             while ($row = $resSales->fetch_assoc()) {
                 $txId = trim((string)($row['tx_id'] ?? ''));
@@ -100,6 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $datetimeRaw = trim((string)($row['created_at'] ?? ''));
                 $timestamp   = strtotime($datetimeRaw);
                 $datetimeStr = ($timestamp !== false) ? date('d/m/Y H:i:s', $timestamp) : ($datetimeRaw !== '' ? $datetimeRaw : '-');
+                $poDateStr   = ($timestamp !== false) ? (date('j', $timestamp) . ' ' . $thaiMonths[(int)date('n', $timestamp)] . ' ' . date('Y', $timestamp)) : $datetimeStr;
 
                 $branchDisplayName = $branchMap[$branchId] ?? $branchId;
 
@@ -112,6 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $historyList[] = [
                     'txId'       => $txId,
                     'datetime'   => $datetimeStr,
+                    'poDate'     => $poDateStr,
                     'branch'     => $branchId,
                     'branchName' => $branchDisplayName,
                     'staff'      => $displayStaff,
@@ -152,7 +155,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
         $conn->begin_transaction();
         try {
-            // ตรวจสอบว่ามีรายการขายนี้อยู่จริง
             $stmtCheck = $conn->prepare("SELECT tx_id, branch_id, items_json FROM sales_history WHERE tx_id = ? FOR UPDATE");
             if (!$stmtCheck) throw new Exception($conn->error);
             $stmtCheck->bind_param("s", $txId);
@@ -234,7 +236,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             }
             $stmtCheck->close();
 
-            // คำนวณส่วนต่างสต๊อก: + คือคืนสต๊อก, - คือตัดสต๊อกเพิ่ม
             $stockDiff = [];
             foreach ($oldCart as $item) {
                 $sku = trim((string)($item['sku'] ?? ''));
@@ -253,7 +254,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 if (abs($diff) < 0.0001) continue;
 
                 if ($diff > 0) {
-                    // คืนสต๊อกเข้าแถวแรกของ SKU ในสาขานั้น
                     $stmtFind = $conn->prepare("SELECT id FROM stocks WHERE sku = ? AND branch_id = ? ORDER BY id ASC LIMIT 1 FOR UPDATE");
                     $stmtFind->bind_param("ss", $sku, $branch);
                     $stmtFind->execute();
@@ -268,7 +268,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         $stmtUpd->close();
                     }
                 } else {
-                    // ตัดสต๊อกเพิ่ม (แบบ FEFO)
                     $deductAmount = abs($diff);
                     $stmtBatch = $conn->prepare("
                         SELECT id, qty FROM stocks 
@@ -352,7 +351,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     <!-- Google Fonts: Prompt -->
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
-    <!-- Boxicons (เปลี่ยนเป็น jsDelivr เพื่อความเร็วและเสถียร) -->
+    <!-- Boxicons -->
     <link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     
     <!-- SweetAlert2 -->
@@ -382,36 +381,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         .content-area::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         
-        /* ================= การตั้งค่าสำหรับการพิมพ์ (ใบเสร็จ) ================= */
+        /* ================= การตั้งค่าสำหรับการพิมพ์ (ใบ PO แบบ A4 ไม่มี Header/Footer เบราว์เซอร์) ================= */
         @media print {
-            @page { margin: 0; } 
-            body { margin: 0; background-color: #ffffff; }
-            
+            @page { size: A4; margin: 0; }
+            html, body { height: auto !important; overflow: visible !important; margin: 0; background-color: #ffffff; }
             #sidebar, #sidebarOverlay, main, #loadingOverlay, #editModal { display: none !important; }
-            
             #receiptModal {
                 position: static !important;
-                display: flex !important;
-                justify-content: center !important;
-                align-items: flex-start !important;
+                display: block !important;
                 background: transparent !important;
                 backdrop-filter: none !important;
-                padding: 10mm 0 !important;
+                padding: 12mm !important;
                 width: 100% !important;
             }
-            
             #receiptModal > div {
                 box-shadow: none !important;
-                margin: 0 !important; 
+                border-radius: 0 !important;
+                margin: 0 !important;
                 width: 100% !important;
-                max-width: 95% !important;
+                max-width: 100% !important;
+                max-height: none !important;
+                overflow: visible !important;
             }
         }
     </style>
 </head>
 <body class="flex h-[100dvh] overflow-hidden text-gray-800 relative" onclick="closeDropdownIfClickedOutside(event)">
 
-    <!-- Loading Overlay (บังทั้งหน้าจอรวม Sidebar ระหว่างรอโหลดข้อมูลและไอคอน) -->
+    <!-- Loading Overlay -->
     <div id="loadingOverlay" class="fixed inset-0 bg-white/90 z-[60] flex flex-col items-center justify-center p-4 text-center backdrop-blur-sm">
         <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -526,7 +523,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             
             <!-- Filter Bar -->
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 pb-4 w-full">
-                <!-- Searchable Dropdown สาขา (ความสูง h-11 sm:h-10) -->
+                <!-- Searchable Dropdown สาขา -->
                 <div class="relative w-full sm:w-auto shrink-0">
                     <button type="button" id="branchDropdownBtn" onclick="toggleBranchDropdown(event)" class="w-full sm:w-auto h-11 sm:h-10 bg-white border border-gray-300 text-gray-700 px-3.5 rounded-xl focus:ring-primary focus:border-primary shadow-sm flex justify-between items-center text-sm transition disabled:bg-gray-100 disabled:cursor-not-allowed">
                         <span id="selectedBranchText" class="truncate">กำลังโหลด...</span>
@@ -541,13 +538,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                 <input type="text" id="branchSearchInput" onkeyup="filterBranches()" class="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-1 focus:ring-primary" placeholder="ค้นหาสาขา...">
                             </div>
                         </div>
-                        <ul id="branchList" class="max-h-52 overflow-y-auto py-1">
-                            <!-- รายชื่อสาขาจะถูกสร้างด้วย JS -->
-                        </ul>
+                        <ul id="branchList" class="max-h-52 overflow-y-auto py-1"></ul>
                     </div>
                 </div>
 
-                <!-- ช่องค้นหา (ความสูง h-11 sm:h-10 เท่ากับ Dropdown สาขา) -->
+                <!-- ช่องค้นหา -->
                 <div class="relative w-full sm:w-64 md:w-72">
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                         <i class='bx bx-search text-gray-400 text-lg leading-none'></i>
@@ -579,9 +574,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                 <th class="py-3.5 px-4 sm:px-6 font-medium tracking-wider text-center">จัดการ</th>
                             </tr>
                         </thead>
-                        <tbody id="historyTableBody" class="text-xs sm:text-sm divide-y divide-gray-50">
-                            <!-- JS Will Inject Data Here -->
-                        </tbody>
+                        <tbody id="historyTableBody" class="text-xs sm:text-sm divide-y divide-gray-50"></tbody>
                     </table>
 
                     <div id="emptyState" class="hidden h-64 flex flex-col items-center justify-center text-gray-400 px-4 text-center">
@@ -622,9 +615,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                 <th class="py-2.5 px-3 text-right w-24">รวม</th>
                             </tr>
                         </thead>
-                        <tbody id="modalItemsBody" class="divide-y divide-gray-100">
-                            <!-- Items Injected here -->
-                        </tbody>
+                        <tbody id="modalItemsBody" class="divide-y divide-gray-100"></tbody>
                     </table>
                 </div>
 
@@ -651,58 +642,95 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         </div>
     </div>
 
-    <!-- ================= Receipt Modal ================= -->
-    <div id="receiptModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-4 z-50 backdrop-blur-sm transition-opacity">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-[380px] md:max-w-[400px] overflow-hidden print:w-full print:max-w-[400px]">
-            <div class="bg-green-500 p-4 border-b flex justify-between items-center text-white print:hidden">
-                <h3 class="font-bold flex items-center">
-                    <i class='bx bx-receipt text-xl mr-2'></i> ใบเสร็จรับเงิน
+    <!-- ================= PO / Receipt Modal (รูปแบบเดียวกับ POS.php) ================= -->
+    <div id="receiptModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-3 sm:p-4 z-50 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden">
+            <!-- แถบด้านบน (ซ่อนตอนพิมพ์) -->
+            <div class="bg-green-500 px-5 py-3.5 flex justify-between items-center text-white shrink-0 print:hidden">
+                <h3 class="font-bold flex items-center text-sm sm:text-base">
+                    <i class='bx bx-receipt text-xl mr-2'></i> ออเดอร์สั่งซื้อ (PO)
                 </h3>
-                <button aria-label="ปิดใบเสร็จ" onclick="closeReceiptModal()" class="text-white/80 hover:text-white text-2xl">
+                <button aria-label="ปิดใบเสร็จ" onclick="closeReceiptModal()" class="text-white/80 hover:text-white text-2xl leading-none">
                     <i class='bx bx-x'></i>
                 </button>
             </div>
-            
-            <div class="p-5 sm:p-6 print:px-4 print:pt-4 print:pb-0">
-                <div class="text-center mb-4">
-                    <h2 class="font-bold text-xl tracking-wider text-gray-800">STOCKFLOW POS</h2>
-                    <p class="text-sm text-gray-500" id="printBranchName">สาขา</p>
-                    <p class="text-xs text-gray-500">ใบเสร็จรับเงิน</p>
-                </div>
-                
-                <div class="border-t border-b border-dashed border-gray-300 py-3 text-sm space-y-1 mb-4">
-                    <p><span class="text-gray-500">รหัสอ้างอิง:</span> <span id="printTxId" class="font-mono"></span></p>
-                    <p><span class="text-gray-500">วันที่:</span> <span id="printDate"></span></p>
-                    <p><span class="text-gray-500">พนักงาน:</span> <span id="printStaff"></span></p>
+
+            <!-- เนื้อหาใบ PO -->
+            <div class="p-5 sm:p-8 overflow-y-auto flex-1 bg-white text-gray-900 print:p-0 print:overflow-visible">
+                <!-- ส่วนหัวเอกสาร ซ้าย-ขวา -->
+                <div class="flex flex-col sm:flex-row justify-between items-start gap-6 mb-8">
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">ออเดอร์สั่งซื้อ</h1>
+                        <p class="text-sm font-semibold text-gray-700 mt-1" id="printBranchName">สาขา</p>
+                        <p class="text-xs text-gray-500 mt-0.5">STOCKFLOW POS</p>
+                    </div>
+
+                    <div class="w-full sm:w-auto sm:min-w-[300px] text-xs sm:text-sm space-y-2">
+                        <div class="grid grid-cols-[1fr_auto] gap-x-6 items-start">
+                            <div>
+                                <div class="font-semibold text-gray-800">หมายเลขใบสั่งซื้อ:</div>
+                                <div class="text-[11px] italic text-gray-500">กรุณาใส่หมายเลขนี้ลงในเอกสารทั้งหมด</div>
+                            </div>
+                            <div class="font-mono font-semibold text-gray-900 text-right" id="printTxId">PO-000000</div>
+                        </div>
+                        <div class="grid grid-cols-[1fr_auto] gap-x-6">
+                            <div class="font-semibold text-gray-800">วันที่เปิดใบสั่งซื้อ:</div>
+                            <div class="text-gray-800 text-right" id="printDate">-</div>
+                        </div>
+                        <div class="grid grid-cols-[1fr_auto] gap-x-6">
+                            <div class="font-semibold text-gray-800">พนักงานผู้ทำรายการ:</div>
+                            <div class="text-gray-800 text-right" id="printStaff">-</div>
+                        </div>
+                        <div class="grid grid-cols-[1fr_auto] gap-x-6">
+                            <div class="font-semibold text-gray-800">จำนวนที่สั่งซื้อทั้งหมด:</div>
+                            <div class="font-semibold text-gray-900 text-right" id="printTotalQty">0</div>
+                        </div>
+                    </div>
                 </div>
 
-                <div id="printItems" class="text-sm mb-4 space-y-2 max-h-48 overflow-y-auto print:max-h-none">
-                    <!-- จะถูกแทรกด้วย JS -->
+                <!-- ตารางรายการสินค้า -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                        <thead>
+                            <tr class="border-b-2 border-gray-900 text-gray-800">
+                                <th class="py-2.5 pr-3 font-semibold w-12">ลำดับ</th>
+                                <th class="py-2.5 px-2 font-semibold">คำอธิบาย</th>
+                                <th class="py-2.5 px-2 font-semibold text-right w-24">จำนวน</th>
+                                <th class="py-2.5 px-2 font-semibold text-right w-28">ราคา/หน่วย (THB)</th>
+                                <th class="py-2.5 pl-2 font-semibold text-right w-28">รวมทั้งสิ้น (THB)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="printItems" class="divide-y divide-gray-100 border-b-2 border-gray-900">
+                            <!-- แทรกด้วย JS -->
+                        </tbody>
+                    </table>
                 </div>
 
-                <div class="border-t border-dashed border-gray-300 pt-3 text-sm space-y-1 mb-6">
-                    <div class="flex justify-between">
-                        <span>ยอดรวมสุทธิ:</span>
-                        <span id="printSubtotal">฿0.00</span>
-                    </div>
-                    <div id="printDiscountArea" class="flex justify-between text-red-500 hidden">
-                        <span>ส่วนลด:</span>
-                        <span id="printDiscount">-฿0.00</span>
-                    </div>
-                    <div class="flex justify-between font-bold text-base mt-2 text-gray-800">
-                        <span>ยอดชำระสุทธิ:</span>
-                        <span id="printNetTotal" class="text-primary">฿0.00</span>
+                <!-- สรุปยอดด้านล่างขวา -->
+                <div class="mt-5 flex justify-end">
+                    <div class="w-full sm:w-72 text-xs sm:text-sm space-y-1.5">
+                        <div class="flex justify-between text-gray-700">
+                            <span>ยอดรวมย่อย:</span>
+                            <span id="printSubtotal" class="font-mono">0.00</span>
+                        </div>
+                        <div id="printDiscountArea" class="flex justify-between text-red-600 hidden">
+                            <span>ส่วนลด:</span>
+                            <span id="printDiscount" class="font-mono">-0.00</span>
+                        </div>
+                        <div class="flex justify-between font-bold text-sm sm:text-base text-gray-900 pt-2 border-t border-gray-300">
+                            <span>ยอดชำระสุทธิ (THB):</span>
+                            <span id="printNetTotal" class="font-mono">0.00</span>
+                        </div>
                     </div>
                 </div>
-                
-                <p class="text-center text-xs text-gray-500 mb-6 print:mb-0">ขอบคุณที่ใช้บริการ!</p>
+            </div>
 
-                <div class="flex space-x-3 print:hidden">
-                    <button onclick="closeReceiptModal()" class="flex-1 py-2.5 border border-gray-300 rounded-xl text-gray-700 hover:bg-gray-50 text-sm font-medium transition">ปิด</button>
-                    <button onclick="window.print()" class="flex-1 py-2.5 bg-primary hover:bg-indigo-700 text-white rounded-xl text-sm font-medium flex items-center justify-center transition">
-                        <i class='bx bx-printer mr-2 text-lg'></i> พิมพ์
-                    </button>
-                </div>
+            <!-- ปุ่มด้านล่าง (ซ่อนตอนพิมพ์) -->
+            <div class="px-5 py-4 border-t border-gray-100 bg-gray-50 flex flex-col-reverse sm:flex-row justify-end gap-2.5 shrink-0 print:hidden">
+                <button onclick="closeReceiptModal()" class="w-full sm:w-auto px-5 py-2.5 border border-gray-300 bg-white rounded-xl text-gray-700 hover:bg-gray-100 text-sm font-medium transition">ปิด</button>
+                <button onclick="window.print()" class="w-full sm:w-auto px-6 py-2.5 bg-primary hover:bg-indigo-700 text-white rounded-xl text-sm font-medium flex items-center justify-center transition shadow-sm">
+                    <i class='bx bx-printer mr-2 text-lg'></i> พิมพ์ใบออเดอร์ (PO)
+                </button>
             </div>
         </div>
     </div>
@@ -716,7 +744,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         let currentEditItem = null; 
         let isUserAdmin = false;
 
-        // ฟังก์ชันส่ง Request ไปยัง in-out.php เอง
         async function postToSelf(action, params = {}) {
             const formData = new URLSearchParams();
             formData.append('action', action);
@@ -813,7 +840,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             document.getElementById('sidebarOverlay').classList.toggle('hidden');
         }
 
-        // ---------------- Dropdown สาขา (แบบเดียวกับ Dashboard) ----------------
+        // ---------------- Dropdown สาขา ----------------
         function toggleBranchDropdown(e) {
             e.stopPropagation();
             const btn = document.getElementById('branchDropdownBtn');
@@ -894,7 +921,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     name: currentUserSession.name || ''
                 });
 
-                // รอให้ฟอนต์และไอคอน Boxicons โหลดเสร็จก่อนปิดหน้า Loading
                 await document.fonts.ready;
 
                 showLoading(false);
@@ -977,7 +1003,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     tr.className = "hover:bg-gray-50 transition-colors duration-150";
                     
                     let receiptBtn = `
-                        <button onclick="openReceiptByIndex(${index})" class="text-green-500 hover:text-green-700 bg-green-50 px-2 py-1 rounded-lg transition" title="ดูใบเสร็จ">
+                        <button onclick="openReceiptByIndex(${index})" class="text-green-500 hover:text-green-700 bg-green-50 px-2 py-1 rounded-lg transition" title="ดูใบออเดอร์ (PO)">
                             <i class='bx bx-receipt text-lg sm:text-xl'></i>
                         </button>
                     `;
@@ -1028,7 +1054,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         function openReceiptByIndex(idx) {
             const item = window._renderedHistory[idx];
             if (!item) return;
-            openReceiptModal(item.txId, item.datetime, item.branchName, item.staff, item.cartStr, item.subtotal, item.discount, item.netTotal);
+            openReceiptModal(item.txId, item.poDate || item.datetime, item.branchName, item.staff, item.cartStr, item.subtotal, item.discount, item.netTotal);
         }
 
         function openEditByIndex(idx) {
@@ -1209,9 +1235,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             }
         }
 
-        function openReceiptModal(txId, datetime, branchName, staff, cartStr, subtotal, discount, netTotal) {
+        function formatNum(num) {
+            return parseFloat(num || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        }
+
+        function openReceiptModal(txId, poDate, branchName, staff, cartStr, subtotal, discount, netTotal) {
             document.getElementById('printTxId').innerText = txId;
-            document.getElementById('printDate').innerText = datetime;
+            document.getElementById('printDate').innerText = poDate;
             document.getElementById('printBranchName').innerText = branchName;
             document.getElementById('printStaff').innerText = staff;
             
@@ -1220,27 +1250,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             
             let cart = [];
             try { cart = JSON.parse(cartStr); } catch(e) {}
+
+            const totalQty = cart.reduce((sum, item) => sum + parseFloat(item.qty || 0), 0);
+            document.getElementById('printTotalQty').innerText = totalQty.toLocaleString();
             
-            cart.forEach(item => {
-                const totalItemPrice = item.price * item.qty;
+            cart.forEach((item, index) => {
+                const totalItemPrice = (parseFloat(item.price || 0) * parseFloat(item.qty || 0));
                 receiptItemsContainer.innerHTML += `
-                    <div class="flex justify-between">
-                        <span class="truncate pr-2">${item.qty}x ${item.name}</span>
-                        <span class="shrink-0">฿${totalItemPrice.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}</span>
-                    </div>
+                    <tr>
+                        <td class="py-2.5 pr-3 text-gray-600 align-top">${index + 1}</td>
+                        <td class="py-2.5 px-2 text-gray-800 align-top">
+                            <span class="font-medium">${item.name}</span>
+                            <span class="text-gray-500 text-xs ml-1">(SKU: ${item.sku})</span>
+                        </td>
+                        <td class="py-2.5 px-2 text-right font-mono text-gray-800 align-top">${parseFloat(item.qty || 0).toLocaleString()}</td>
+                        <td class="py-2.5 px-2 text-right font-mono text-gray-700 align-top">${formatNum(item.price)}</td>
+                        <td class="py-2.5 pl-2 text-right font-mono font-medium text-gray-900 align-top">${formatNum(totalItemPrice)}</td>
+                    </tr>
                 `;
             });
             
-            document.getElementById('printSubtotal').innerText = `฿${subtotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+            document.getElementById('printSubtotal').innerText = formatNum(subtotal);
             
             if (discount > 0) {
                 document.getElementById('printDiscountArea').classList.remove('hidden');
-                document.getElementById('printDiscount').innerText = `-฿${discount.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+                document.getElementById('printDiscount').innerText = `-${formatNum(discount)}`;
             } else {
                 document.getElementById('printDiscountArea').classList.add('hidden');
             }
             
-            document.getElementById('printNetTotal').innerText = `฿${netTotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+            document.getElementById('printNetTotal').innerText = formatNum(netTotal);
 
             const modal = document.getElementById('receiptModal');
             modal.classList.remove('hidden');
