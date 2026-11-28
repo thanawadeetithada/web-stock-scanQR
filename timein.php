@@ -376,7 +376,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         <div class="flex-1 px-3 py-6 sm:p-6 lg:p-10 flex items-center justify-center">
             
             <!-- Card บันทึกเข้ากะ -->
-            <div class="w-full max-w-[540px] mx-auto">
+            <div class="w-full max-w-[560px] mx-auto">
                 <div class="bg-white rounded-2xl px-4 py-6 sm:p-8 shadow-sm border border-gray-100 text-center">
                     
                     <div class="w-12 h-12 sm:w-14 sm:h-14 bg-indigo-50 text-primary rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4">
@@ -384,7 +384,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     </div>
                     
                     <h3 class="text-lg sm:text-xl font-bold text-gray-800 mb-1">ลงเวลาปฏิบัติงาน</h3>
-                    <p class="text-xs sm:text-sm text-gray-500 mb-4 sm:mb-5">กรุณาถ่ายภาพสดจากกล้องเพื่อยืนยันการเข้า-ออกกะ</p>
+                    <p class="text-xs sm:text-sm text-gray-500 mb-4 sm:mb-5">กรุณาถ่ายภาพสดจากกล้องเพื่อยืนยันการเข้า-ออก</p>
 
                     <!-- เลือกประเภท เข้างาน / ออกงาน -->
                     <div class="grid grid-cols-2 gap-2.5 mb-4">
@@ -416,23 +416,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                     <canvas id="snapshotCanvas" class="hidden"></canvas>
 
-                    <!-- พื้นที่แสดงกล้องสด (Video) และรูปที่ถ่าย (Preview) -->
-                    <div class="bg-[#151a25] rounded-xl h-60 sm:h-64 md:h-72 flex flex-col items-center justify-center text-gray-400 mb-4 sm:mb-5 relative overflow-hidden" id="cameraArea">
-                        <div id="cameraPlaceholder" class="flex flex-col items-center justify-center p-4">
+                    <!-- พื้นที่แสดงกล้องสดและภาพถ่ายจริง (แสดงเต็มเฟรมจริงตามสัดส่วนกล้อง 100% ไม่ตัดขอบ) -->
+                    <div class="bg-[#151a25] rounded-xl w-full flex flex-col items-center justify-center text-gray-400 mb-4 sm:mb-5 relative overflow-hidden" id="cameraArea">
+                        <div id="cameraPlaceholder" class="flex flex-col items-center justify-center py-20 sm:py-24 px-4 w-full">
                             <i class='bx bx-video-off text-3xl sm:text-4xl mb-2 opacity-80'></i>
                             <div class="text-xs sm:text-sm">กล้องปิดอยู่</div>
                         </div>
 
-                        <!-- กล้องถ่ายทอดสด (WebRTC) -->
-                        <video id="liveVideo" autoplay playsinline muted class="w-full h-full object-cover hidden absolute inset-0 bg-[#151a25]"></video>
+                        <!-- กล้องถ่ายทอดสด (WebRTC) แสดงขนาดจริงตามสัดส่วนกล้อง -->
+                        <video id="liveVideo" autoplay playsinline muted class="w-full h-auto max-h-[65dvh] object-contain hidden bg-[#151a25] block mx-auto"></video>
 
                         <!-- ปุ่มสลับกล้องหน้า/หลัง -->
                         <button type="button" id="switchCameraBtn" onclick="switchCamera()" title="สลับกล้อง" class="hidden absolute top-3 right-3 z-10 bg-black/60 hover:bg-black/80 text-white w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-sm transition">
                             <i class='bx bx-refresh text-xl'></i>
                         </button>
 
-                        <!-- ภาพตัวอย่างหลังถ่าย -->
-                        <img id="preview" alt="ภาพถ่ายเข้ากะ" class="w-full h-full object-cover hidden absolute inset-0 bg-[#151a25]">
+                        <!-- ภาพตัวอย่างหลังถ่าย แสดงเต็มเฟรมจริงเท่ากับภาพที่บันทึก -->
+                        <img id="preview" alt="ภาพถ่ายเข้ากะ" class="w-full h-auto max-h-[65dvh] object-contain hidden bg-[#151a25] block mx-auto">
                     </div>
 
                     <!-- ปุ่มเปิดกล้อง / กดถ่ายรูป / ถ่ายรูปใหม่ -->
