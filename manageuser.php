@@ -510,6 +510,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     <i class='bx bx-user-x text-5xl mb-3 opacity-50'></i>
                     <p>ไม่พบข้อมูลผู้ใช้งาน</p>
                 </div>
+
+                <!-- Pagination Controls -->
+                <div class="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-gray-100 rounded-b-2xl flex flex-col sm:flex-row items-center justify-between gap-3 bg-gray-50">
+                    <div class="text-xs sm:text-sm text-gray-500 text-center sm:text-left" id="pageInfo">
+                        แสดง 0 ถึง 0 จากทั้งหมด 0 รายการ
+                    </div>
+                    <div class="flex gap-2 w-full sm:w-auto justify-center sm:justify-end">
+                        <button onclick="prevPage()" id="prevBtn"
+                            class="flex-1 sm:flex-none px-4 py-2 sm:py-1.5 border border-gray-300 bg-white rounded-lg text-xs sm:text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition">ก่อนหน้า</button>
+                        <button onclick="nextPage()" id="nextBtn"
+                            class="flex-1 sm:flex-none px-4 py-2 sm:py-1.5 border border-gray-300 bg-white rounded-lg text-xs sm:text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition">ถัดไป</button>
+                    </div>
+                </div>
             </div>
             
         </div>
@@ -687,6 +700,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         let branchFilterArray = [];
         let currentSelectedBranchFilter = '';
         let currentFilter = 'all';
+        let filteredUsers = [];
+        let currentPage = 1;
+        const rowsPerPage = 10;
 
         // ฟังก์ชันส่ง Request ไปยัง manageuser.php เอง
         async function postToSelf(action, params = {}) {
@@ -1014,12 +1030,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
 
         function renderTable() {
-            const tbody = document.getElementById('userTableBody');
-            const emptyState = document.getElementById('emptyState');
             const searchTerm = document.getElementById('searchInput').value.toLowerCase();
-            tbody.innerHTML = '';
 
-            let filtered = usersData.filter(user => {
+            filteredUsers = usersData.filter(user => {
                 const matchStatus = currentFilter === 'all' || user.status === currentFilter;
                 const userBranchArr = user.branches ? user.branches.split(',').map(b => b.trim()) : [];
                 const matchBranch = currentSelectedBranchFilter === '' || userBranchArr.includes(currentSelectedBranchFilter);
@@ -1030,14 +1043,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 return matchStatus && matchBranch && matchSearch;
             });
 
-            if (filtered.length === 0) {
+            currentPage = 1;
+            renderTableWithPagination();
+        }
+
+        function renderTableWithPagination() {
+            const start = (currentPage - 1) * rowsPerPage;
+            const end = start + rowsPerPage;
+            const pageData = filteredUsers.slice(start, end);
+
+            drawUserTable(pageData);
+            renderPaginationControls();
+        }
+
+        function renderPaginationControls() {
+            const totalItems = filteredUsers.length;
+            const totalPages = Math.ceil(totalItems / rowsPerPage);
+
+            const startItem = totalItems === 0 ? 0 : ((currentPage - 1) * rowsPerPage) + 1;
+            const endItem = Math.min(currentPage * rowsPerPage, totalItems);
+
+            document.getElementById('pageInfo').innerText =
+                `แสดง ${startItem} ถึง ${endItem} จากทั้งหมด ${totalItems} รายการ`;
+
+            document.getElementById('prevBtn').disabled = currentPage === 1;
+            document.getElementById('nextBtn').disabled = currentPage === totalPages || totalPages === 0;
+        }
+
+        function prevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                renderTableWithPagination();
+            }
+        }
+
+        function nextPage() {
+            const totalPages = Math.ceil(filteredUsers.length / rowsPerPage);
+            if (currentPage < totalPages) {
+                currentPage++;
+                renderTableWithPagination();
+            }
+        }
+
+        function drawUserTable(data) {
+            const tbody = document.getElementById('userTableBody');
+            const emptyState = document.getElementById('emptyState');
+            tbody.innerHTML = '';
+
+            if (!data || data.length === 0) {
                 emptyState.classList.remove('hidden');
                 emptyState.classList.add('flex');
             } else {
                 emptyState.classList.add('hidden');
                 emptyState.classList.remove('flex');
 
-                filtered.forEach(user => {
+                data.forEach(user => {
                     const roleBadge = user.role === 'admin' 
                         ? `<span class="bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-xs font-semibold border border-purple-200">Admin</span>`
                         : `<span class="bg-gray-100 text-gray-700 px-3 py-1 rounded-full text-xs font-semibold border border-gray-200">Staff</span>`;

@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['email'])) {
             exit;
         }
 
-        $resetLink = "https://lumaairfresh.com/reset_password.php?token=$token";
+        $resetLink = "https://web-stock.site.je/reset_password.php?token=$token";
         $mail = new PHPMailer(true);
         try {
             $mail->CharSet = "UTF-8";

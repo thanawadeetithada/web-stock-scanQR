@@ -100,7 +100,7 @@ if ($result->num_rows === 0) {
             'Luma Air' 
     ?>
     </title>
-    <link rel="icon" type="image/่jpg" href="img/lumaair.jpg">
+    <link rel="icon" type="image/่jpg" href="img/logo.jpg">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>

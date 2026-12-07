@@ -582,6 +582,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <p class="text-sm sm:text-base">ไม่พบประวัติการขายที่ค้นหา</p>
                     </div>
                 </div>
+
+                <div class="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-gray-100 rounded-b-2xl flex flex-col sm:flex-row items-center justify-between gap-3 bg-gray-50">
+                    <div class="text-xs sm:text-sm text-gray-500 text-center sm:text-left" id="pageInfo">
+                        แสดง 0 ถึง 0 จากทั้งหมด 0 รายการ
+                    </div>
+                    <div class="flex gap-2 w-full sm:w-auto justify-center sm:justify-end">
+                        <button onclick="prevPage()" id="prevBtn"
+                            class="flex-1 sm:flex-none px-4 py-2 sm:py-1.5 border border-gray-300 bg-white rounded-lg text-xs sm:text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition">ก่อนหน้า</button>
+                        <button onclick="nextPage()" id="nextBtn"
+                            class="flex-1 sm:flex-none px-4 py-2 sm:py-1.5 border border-gray-300 bg-white rounded-lg text-xs sm:text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition">ถัดไป</button>
+                    </div>
+                </div>
+
             </div>
         </div>
     </main>
@@ -743,6 +756,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         let currentSelectedBranch = '';
         let currentEditItem = null; 
         let isUserAdmin = false;
+
+        let filteredData = [];
+        let currentPage = 1;
+        const rowsPerPage = 10;
 
         async function postToSelf(action, params = {}) {
             const formData = new URLSearchParams();
@@ -975,7 +992,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             const branchFilter = currentSelectedBranch;
             const searchKeyword = document.getElementById('searchInput').value.toLowerCase();
 
-            const filteredData = allHistoryData.filter(item => {
+            filteredData = allHistoryData.filter(item => {
                 const matchBranch = branchFilter === "" || item.branch === branchFilter;
                 const matchSearch = item.txId.toLowerCase().includes(searchKeyword) || 
                                     item.staff.toLowerCase().includes(searchKeyword) || 
@@ -983,7 +1000,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 return matchBranch && matchSearch;
             });
 
-            renderHistoryTable(filteredData);
+            currentPage = 1;
+            renderTableWithPagination();
+        }
+
+        function renderTableWithPagination() {
+            const start = (currentPage - 1) * rowsPerPage;
+            const end = start + rowsPerPage;
+            const pageData = filteredData.slice(start, end);
+
+            renderHistoryTable(pageData);
+            renderPaginationControls();
+        }
+
+        function renderPaginationControls() {
+            const totalItems = filteredData.length;
+            const totalPages = Math.ceil(totalItems / rowsPerPage);
+
+            const startItem = totalItems === 0 ? 0 : ((currentPage - 1) * rowsPerPage) + 1;
+            const endItem = Math.min(currentPage * rowsPerPage, totalItems);
+
+            document.getElementById('pageInfo').innerText =
+                `แสดง ${startItem} ถึง ${endItem} จากทั้งหมด ${totalItems} รายการ`;
+
+            document.getElementById('prevBtn').disabled = currentPage === 1;
+            document.getElementById('nextBtn').disabled = currentPage === totalPages || totalPages === 0;
+        }
+
+        function prevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                renderTableWithPagination();
+            }
+        }
+
+        function nextPage() {
+            const totalPages = Math.ceil(filteredData.length / rowsPerPage);
+            if (currentPage < totalPages) {
+                currentPage++;
+                renderTableWithPagination();
+            }
         }
 
         function renderHistoryTable(data) {

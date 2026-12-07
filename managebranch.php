@@ -382,6 +382,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     <i class='bx bx-store-alt text-5xl mb-3 opacity-50'></i>
                     <p>ไม่พบข้อมูลสาขา</p>
                 </div>
+
+                <!-- Pagination Controls -->
+                <div class="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-gray-100 rounded-b-2xl flex flex-col sm:flex-row items-center justify-between gap-3 bg-gray-50">
+                    <div class="text-xs sm:text-sm text-gray-500 text-center sm:text-left" id="pageInfo">
+                        แสดง 0 ถึง 0 จากทั้งหมด 0 รายการ
+                    </div>
+                    <div class="flex gap-2 w-full sm:w-auto justify-center sm:justify-end">
+                        <button onclick="prevPage()" id="prevBtn"
+                            class="flex-1 sm:flex-none px-4 py-2 sm:py-1.5 border border-gray-300 bg-white rounded-lg text-xs sm:text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition">ก่อนหน้า</button>
+                        <button onclick="nextPage()" id="nextBtn"
+                            class="flex-1 sm:flex-none px-4 py-2 sm:py-1.5 border border-gray-300 bg-white rounded-lg text-xs sm:text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition">ถัดไป</button>
+                    </div>
+                </div>
+
             </div>
         </div>
     </main>
@@ -448,6 +462,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     <script>
     let currentUserSession = null;
     let branchesData = [];
+    let filteredBranches = [];
+    let currentPage = 1;
+    const rowsPerPage = 10;
 
     // ฟังก์ชันส่ง Request ไปยัง managebranch.php เอง
     async function postToSelf(action, params = {}) {
@@ -585,38 +602,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             const res = await postToSelf('getManageBranches');
             if (res.success) {
                 branchesData = res.data || [];
-                renderTable();
+                searchBranch(); // <-- แก้จาก renderTable(); เป็นบรรทัดนี้
             } else {
                 Swal.fire('ข้อผิดพลาด', res.message, 'error');
             }
         } catch (err) {
             Swal.fire('ข้อผิดพลาด', err.message, 'error');
         } finally {
-            // รอให้ฟอนต์และไอคอนโหลดเสร็จก่อนปิดหน้า Loading
             await document.fonts.ready;
             setLoading(false);
         }
     }
 
-    function renderTable() {
+    function renderTable(data) {
         const tbody = document.getElementById('branchTableBody');
         const emptyState = document.getElementById('emptyState');
-        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
         tbody.innerHTML = '';
 
-        const filtered = branchesData.filter(b =>
-            b.code.toLowerCase().includes(searchTerm) ||
-            b.name.toLowerCase().includes(searchTerm)
-        );
-
-        if (filtered.length === 0) {
+        if (!data || data.length === 0) {
             emptyState.classList.remove('hidden');
             emptyState.classList.add('flex');
         } else {
             emptyState.classList.add('hidden');
             emptyState.classList.remove('flex');
 
-            filtered.forEach(branch => {
+            data.forEach(branch => {
                 const isClosed = (branch.status === 'ปิด');
                 const statusBadge = isClosed ?
                     `<span class="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-semibold flex items-center justify-center gap-1 border border-red-200 w-24 mx-auto"><i class='bx bx-store-alt opacity-50'></i> ปิด</span>` :
@@ -652,7 +662,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 
     function searchBranch() {
-        renderTable();
+        const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+        filteredBranches = branchesData.filter(b =>
+            b.code.toLowerCase().includes(searchTerm) ||
+            b.name.toLowerCase().includes(searchTerm)
+        );
+        currentPage = 1;
+        renderTableWithPagination();
+    }
+
+    function renderTableWithPagination() {
+        const start = (currentPage - 1) * rowsPerPage;
+        const end = start + rowsPerPage;
+        const pageData = filteredBranches.slice(start, end);
+
+        renderTable(pageData);
+        renderPaginationControls();
+    }
+
+    function renderPaginationControls() {
+        const totalItems = filteredBranches.length;
+        const totalPages = Math.ceil(totalItems / rowsPerPage);
+
+        const startItem = totalItems === 0 ? 0 : ((currentPage - 1) * rowsPerPage) + 1;
+        const endItem = Math.min(currentPage * rowsPerPage, totalItems);
+
+        document.getElementById('pageInfo').innerText =
+            `แสดง ${startItem} ถึง ${endItem} จากทั้งหมด ${totalItems} รายการ`;
+
+        document.getElementById('prevBtn').disabled = currentPage === 1;
+        document.getElementById('nextBtn').disabled = currentPage === totalPages || totalPages === 0;
+    }
+
+    function prevPage() {
+        if (currentPage > 1) {
+            currentPage--;
+            renderTableWithPagination();
+        }
+    }
+
+    function nextPage() {
+        const totalPages = Math.ceil(filteredBranches.length / rowsPerPage);
+        if (currentPage < totalPages) {
+            currentPage++;
+            renderTableWithPagination();
+        }
     }
 
     function openModal(id) {
