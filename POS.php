@@ -276,6 +276,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         exit;
     }
 
+    if ($action === 'resolveQrUrl') {
+        $url = trim($_POST['url'] ?? '');
+        if (!filter_var($url, FILTER_VALIDATE_URL)) {
+            echo json_encode(['success' => false, 'text' => '']);
+            exit;
+        }
+
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_TIMEOUT        => 5,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_USERAGENT      => 'Mozilla/5.0'
+        ]);
+        $html = curl_exec($ch);
+        curl_close($ch);
+
+        if (!$html) {
+            echo json_encode(['success' => false, 'text' => '']);
+            exit;
+        }
+
+        // ลบแท็ก script, style และ HTML ออกให้เหลือแต่ข้อความ
+        $html = preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/is', '', $html);
+        $text = trim(preg_replace('/\s+/', ' ', strip_tags($html)));
+
+        echo json_encode(['success' => true, 'text' => $text]);
+        exit;
+    }
+
     echo json_encode(['success' => false, 'message' => 'Unknown action']);
     exit;
 }
@@ -1709,16 +1740,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
         let cleanCode = decodedText.trim();
 
-        // กรณี QR Code เป็น URL ที่มี ?scan= ให้แกะเอาเฉพาะรหัสสินค้าออกมา
-        try {
-            if (cleanCode.startsWith('http://') || cleanCode.startsWith('https://')) {
+        // กรณี QR Code เป็น URL
+        if (cleanCode.startsWith('http://') || cleanCode.startsWith('https://')) {
+            let extracted = '';
+            try {
                 const urlObj = new URL(cleanCode);
-                const scanParam = urlObj.searchParams.get('scan');
-                if (scanParam) {
-                    cleanCode = scanParam.trim();
+                extracted = (urlObj.searchParams.get('scan') || '').trim();
+            } catch (e) {}
+
+            if (extracted) {
+                // แบบมี ?scan=
+                cleanCode = extracted;
+            } else {
+                // แบบลิงก์ Dynamic QR (ไม่มี ?scan=) ให้ PHP ไปดึงข้อความข้างในมา
+                try {
+                    const res = await postToSelf('resolveQrUrl', {
+                        url: cleanCode
+                    });
+                    if (res.success && res.text) {
+                        // ลองหา SKU หรือ Barcode ที่อยู่ในข้อความที่ดึงมา
+                        const matched = allProducts.find(p =>
+                            res.text.toLowerCase().includes(p.sku.toLowerCase()) ||
+                            (p.barcode && res.text.toLowerCase().includes(p.barcode.toLowerCase()))
+                        );
+                        cleanCode = matched ? matched.sku : res.text.trim();
+                    }
+                } catch (e) {
+                    console.error('Resolve URL error:', e);
                 }
             }
-        } catch (e) {}
+        }
 
         const found = searchAndAddProduct(cleanCode);
         if (found) {

@@ -1501,8 +1501,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         const defaultB = (allBranches[0] && allBranches[0].id) ? allBranches[0].id : 'B-001';
         const csvLines = [
             'sku,branch_id,category,product_name,description,lot,exp_date,qty,price,commission,barcode',
-            `SKU-001,${defaultB},สกินแคร์,ครีมบำรุงผิวหน้า,ขนาด 50ml สูตรอ่อนโยน,LOT2601,2027-12-31,20,590.00,30.00,885123456001`,
-            `SKU-002,${defaultB},วิตามิน,วิตามินซี 1000mg,กระปุก 60 เม็ด,LOT2602,2027-06-30,15,350.00,20.00,885123456002`
+            `SKU-001,${defaultB},สกินแคร์,ครีมบำรุงผิวหน้า,ขนาด 50ml สูตรอ่อนโยน,LOT2601,2027-12-31,20,590.00,30.00,SKU-001`,
+            `SKU-002,${defaultB},วิตามิน,วิตามินซี 1000mg,กระปุก 60 เม็ด,LOT2602,2027-06-30,15,350.00,20.00,SKU-002`
         ];
         // ใส่ BOM (\uFEFF) เพื่อให้เปิดไฟล์ภาษาไทยใน Excel ไม่เพี้ยน
         const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
