@@ -149,28 +149,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             $branch = trim((string)($pData['branch'] ?? ''));
 
-            if ($sku === '' || $branch === '' || $name === '') {
-                echo json_encode(['success' => false, 'message' => 'กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน']);
+            if ($sku === '' || $name === '') {
+                echo json_encode(['success' => false, 'message' => 'กรุณากรอกรหัสสินค้า (SKU) และชื่อสินค้าให้ครบถ้วน']);
+                exit;
+            }
+
+            // เพิ่มเงื่อนไขนี้
+            if ($stock > 0 && $branch === '') {
+                echo json_encode(['success' => false, 'message' => 'กรุณาเลือกสาขาเมื่อมีการระบุจำนวนคงเหลือ']);
                 exit;
             }
 
             $currentImageUrl = '';
-            if ($mode === 'edit') {
-                if ($recordId > 0) {
-                    $stmtImg = $conn->prepare("SELECT image_url FROM stocks WHERE id = ? LIMIT 1");
-                    $stmtImg->bind_param("i", $recordId);
-                } else {
-                    $stmtImg = $conn->prepare("SELECT image_url FROM stocks WHERE sku = ? AND branch_id = ? LIMIT 1");
-                    $stmtImg->bind_param("ss", $originalSku, $originalBranchId);
+            $lookupSku = ($mode === 'edit' && $originalSku !== '') ? $originalSku : $sku;
+            $stmtImg = $conn->prepare("SELECT image_url FROM stocks WHERE sku = ? AND image_url IS NOT NULL AND image_url != '' LIMIT 1");
+            if ($stmtImg) {
+                $stmtImg->bind_param("s", $lookupSku);
+                $stmtImg->execute();
+                $resImg = $stmtImg->get_result();
+                if ($rowImg = $resImg->fetch_assoc()) {
+                    $currentImageUrl = trim((string)($rowImg['image_url'] ?? ''));
                 }
-                if ($stmtImg) {
-                    $stmtImg->execute();
-                    $resImg = $stmtImg->get_result();
-                    if ($rowImg = $resImg->fetch_assoc()) {
-                        $currentImageUrl = trim((string)($rowImg['image_url'] ?? ''));
-                    }
-                    $stmtImg->close();
-                }
+                $stmtImg->close();
             }
 
             $finalImageUrl = $removeImage ? '' : $currentImageUrl;
@@ -230,6 +230,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                 if ($stmt->execute()) {
                     $stmt->close();
+                    $stmtSyncImg = $conn->prepare("UPDATE stocks SET image_url = ? WHERE sku = ?");
+                    if ($stmtSyncImg) {
+                        $stmtSyncImg->bind_param("ss", $finalImageUrl, $sku);
+                        $stmtSyncImg->execute();
+                        $stmtSyncImg->close();
+                    }
                     echo json_encode(['success' => true, 'message' => 'อัปเดตข้อมูลสำเร็จ']);
                 } else {
                     $err = $stmt->error;
@@ -246,6 +252,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                 if ($stmt->execute()) {
                     $stmt->close();
+                    $stmtSyncImg = $conn->prepare("UPDATE stocks SET image_url = ? WHERE sku = ?");
+                    if ($stmtSyncImg) {
+                        $stmtSyncImg->bind_param("ss", $finalImageUrl, $sku);
+                        $stmtSyncImg->execute();
+                        $stmtSyncImg->close();
+                    }
                     echo json_encode(['success' => true, 'message' => 'บันทึกสินค้าใหม่สำเร็จ']);
                 } else {
                     $err = $stmt->error;
@@ -501,7 +513,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         theme: {
             extend: {
                 fontFamily: {
-                    sans: ['Prompt', 'sans-serif'],
+                    sans: ['"Segoe UI"', 'system-ui', '-apple-system', 'sans-serif'],
                 },
                 colors: {
                     sidebar: '#1E1B3A',
@@ -526,7 +538,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 
     body {
-        font-family: 'Prompt', sans-serif;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
         background-color: #F4F6F9;
         padding-top: env(safe-area-inset-top);
         padding-bottom: env(safe-area-inset-bottom);
@@ -605,20 +617,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <span class="text-sm font-medium">สต๊อกสินค้า (Inventory)</span>
                     </a>
 
-                    <div class="space-y-1">
-                        <a href="purchase_order.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                    <div id="adminStockMenu" class="hidden space-y-1">
+                        <a href="purchase_order.php"
+                            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                             <i class='bx bx-barcode text-xl shrink-0'></i>
                             <span class="text-sm font-medium">การจัดการสต๊อก</span>
                         </a>
                         <div class="relative ml-5 pl-5 mt-1 space-y-1">
                             <div class="absolute left-0 top-0 bottom-4 w-px bg-white/20"></div>
-                            <a href="purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
-                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                            <a href="purchase_order.php"
+                                class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
+                                <span
+                                    class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
                                 <span class="w-1 h-1 rounded-full bg-current shrink-0"></span>
                                 <span>สั่งซื้อสินค้า / วัตถุดิบ</span>
                             </a>
-                            <a href="create_purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
-                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                            <a href="create_purchase_order.php"
+                                class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
+                                <span
+                                    class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
                                 <span class="w-1 h-1 rounded-full bg-current shrink-0"></span>
                                 <span>+ สร้างใบสั่งซื้อ</span>
                             </a>
@@ -812,7 +829,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     </button>
                 </div>
                 <p class="text-[11px] text-gray-400 mt-1.5">* จำเป็นต้องกรอก <b>รหัสอ้างอิง (SKU)</b> และ
-                    <b>ชื่อสินค้า</b> (สามารถปล่อยว่าง <b>รหัสสาขา</b> ได้)</p>
+                    <b>ชื่อสินค้า</b> (สามารถปล่อยว่าง <b>รหัสสาขา</b> ได้)
+                </p>
             </div>
 
             <form id="importCsvForm" class="space-y-4">
@@ -985,11 +1003,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                         <div id="m_branch_wrapper">
-                            <label class="text-xs sm:text-sm text-gray-600 mb-1 block">สาขาที่ผูก *</label>
+                            <label class="text-xs sm:text-sm text-gray-600 mb-1 block">สาขาที่ผูก</label>
                             <select id="m_branch" onchange="onModalBranchChange()"
-                                class="w-full border border-gray-300 rounded-xl p-2.5 outline-none focus:border-primary text-base sm:text-sm"
-                                required></select>
+                                class="w-full border border-gray-300 rounded-xl p-2.5 outline-none focus:border-primary text-base sm:text-sm"></select>
+                            <p id="m_branch_error" class="hidden text-xs text-red-500 mt-1">*
+                                กรุณาเลือกสาขาเมื่อมีการระบุจำนวนคงเหลือ</p>
                         </div>
+
                         <div id="m_category_wrapper">
                             <label class="text-xs sm:text-sm text-gray-600 mb-1 block">หมวดหมู่</label>
                             <input type="text" id="m_category"
@@ -1013,10 +1033,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
                         <div>
                             <label class="text-xs sm:text-sm text-gray-600 mb-1 block">คงเหลือ *</label>
-                            <input type="number" step="any" id="m_stock"
+                            <input type="number" step="any" id="m_stock" oninput="validateBranchStock()"
                                 class="w-full border border-gray-300 rounded-xl p-2.5 outline-none focus:border-primary text-base sm:text-sm"
                                 required>
                         </div>
+
                         <div>
                             <label class="text-xs sm:text-sm text-gray-600 mb-1 block">ราคาขาย *</label>
                             <input type="number" step="any" id="m_price"
@@ -1125,11 +1146,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
             confirmButtonColor: '#5B4EFA',
             allowOutsideClick: false,
-                allowEscapeKey: false,
-                backdrop: 'rgba(15, 23, 42, 0.75)',
-                customClass: {
-                    container: 'backdrop-blur-md'
-                }
+            allowEscapeKey: false,
+            backdrop: 'rgba(15, 23, 42, 0.75)',
+            customClass: {
+                container: 'backdrop-blur-md'
+            }
         }).then((result) => {
             if (result.isConfirmed) {
                 window.location.href = "index.php";
@@ -1147,11 +1168,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
             confirmButtonColor: '#5B4EFA',
             allowOutsideClick: false,
-                allowEscapeKey: false,
-                backdrop: 'rgba(15, 23, 42, 0.75)',
-                customClass: {
-                    container: 'backdrop-blur-md'
-                }
+            allowEscapeKey: false,
+            backdrop: 'rgba(15, 23, 42, 0.75)',
+            customClass: {
+                container: 'backdrop-blur-md'
+            }
         }).then((result) => {
             if (result.isConfirmed) {
                 window.location.href = "index.php";
@@ -1199,6 +1220,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                 document.getElementById('commissionTh').classList.remove('hidden');
                 document.getElementById('actionTh').classList.remove('hidden');
+
+                const stockMenu = document.getElementById('adminStockMenu');
+                if (stockMenu) stockMenu.classList.remove('hidden');
             }
 
             return true;
@@ -1581,7 +1605,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
     function populateModalBranches() {
         const mBranch = document.getElementById('m_branch');
-        mBranch.innerHTML = '';
+        mBranch.innerHTML = '<option value="">-- ไม่ระบุสาขา --</option>';
         allBranches.forEach(b => {
             let statusTag = b.status === 'ปิด' ? ' (ปิด)' : '';
             mBranch.innerHTML += `<option value="${b.id}">${b.name}${statusTag}</option>`;
@@ -1598,10 +1622,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         populateModalBranches();
 
         document.getElementById('m_branch_wrapper').classList.remove('hidden');
-        document.getElementById('m_branch').required = true;
+        document.getElementById('m_branch').value = '';
+        document.getElementById('m_stock').value = 0;
         document.getElementById('m_category_wrapper').classList.remove('sm:col-span-2');
 
         document.getElementById('productModal').classList.remove('hidden');
+        validateBranchStock();
     }
 
     function openEditModal(recordId) {
@@ -1619,13 +1645,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         // นำ dropdown สาขากลับมาแสดงในโหมดแก้ไข
         populateModalBranches();
         document.getElementById('m_branch_wrapper').classList.remove('hidden');
-        document.getElementById('m_branch').required = true;
         document.getElementById('m_category_wrapper').classList.remove('sm:col-span-2');
 
         document.getElementById('m_sku').value = item.sku;
         document.getElementById('m_name').value = item.name;
         document.getElementById('m_description').value = item.description || '';
-        document.getElementById('m_branch').value = item.branchId;
+        document.getElementById('m_branch').value = item.branchId || '';
         document.getElementById('m_category').value = item.category;
         document.getElementById('m_lot').value = item.lot;
         document.getElementById('m_exp').value = item.exp_raw || "";
@@ -1638,8 +1663,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         const placeholder = document.getElementById('m_image_placeholder');
         const removeBtn = document.getElementById('m_remove_image_btn');
 
-        if (item.image_url) {
-            preview.src = item.image_url;
+        const masterImg = item.image_url || (allInventory.find(i => i.sku === item.sku && i.image_url)?.image_url ||
+        '');
+        if (masterImg) {
+            preview.src = masterImg;
             preview.classList.remove('hidden');
             placeholder.classList.add('hidden');
             removeBtn.classList.remove('hidden');
@@ -1651,14 +1678,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
 
         document.getElementById('productModal').classList.remove('hidden');
+        validateBranchStock();
     }
 
-        function onModalBranchChange() {
+    function onModalBranchChange() {
         const mode = document.getElementById('modalMode').value;
-        if (mode !== 'edit') return;
+        if (mode !== 'edit') {
+            validateBranchStock();
+            return;
+        }
 
         const sku = document.getElementById('originalSku').value;
         const selectedBranch = document.getElementById('m_branch').value;
+        const prevBranch = document.getElementById('originalBranchId').value;
+        const currentStock = parseFloat(document.getElementById('m_stock').value) || 0;
+        const keepTypedStock = (prevBranch === '' && currentStock > 0);
 
         // 1. หารายการของ SKU นี้ในสาขาที่เลือก
         const matchedItems = allInventory.filter(i => i.sku === sku && i.branchId === selectedBranch);
@@ -1670,7 +1704,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             document.getElementById('recordId').value = firstItem.id;
             document.getElementById('originalBranchId').value = selectedBranch;
-            document.getElementById('m_stock').value = totalQty;
+            if (!keepTypedStock) document.getElementById('m_stock').value = totalQty;
             document.getElementById('m_lot').value = firstItem.lot || '';
             document.getElementById('m_exp').value = firstItem.exp_raw || '';
             document.getElementById('m_price').value = firstItem.price;
@@ -1683,7 +1717,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 // มีแถวที่สาขาเคยว่าง -> ใช้ recordId เดิมเพื่อ UPDATE ใส่สาขาให้แถวนั้นแทนการ INSERT
                 document.getElementById('recordId').value = blankBranchItem.id;
                 document.getElementById('originalBranchId').value = '';
-                document.getElementById('m_stock').value = blankBranchItem.stock;
+                if (!keepTypedStock) document.getElementById('m_stock').value = blankBranchItem.stock;
                 // คงค่า Lot และวันหมดอายุเดิมไว้ถ้ามี
                 if (blankBranchItem.lot) document.getElementById('m_lot').value = blankBranchItem.lot;
                 if (blankBranchItem.exp_raw) document.getElementById('m_exp').value = blankBranchItem.exp_raw;
@@ -1691,19 +1725,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 // ไม่มีทั้งสาขาที่เลือก และไม่มีแถวสาขาว่าง -> เตรียม INSERT แถวใหม่ (recordId = 0)
                 document.getElementById('recordId').value = '0';
                 document.getElementById('originalBranchId').value = selectedBranch;
-                document.getElementById('m_stock').value = 0;
+                if (!keepTypedStock) document.getElementById('m_stock').value = 0;
                 // ไม่ล้างค่า m_lot และ m_exp เพื่อให้คงค่าเดิมที่มีอยู่
             }
         }
-    }
 
+        validateBranchStock();
+    }
 
     function closeModal() {
         document.getElementById('productModal').classList.add('hidden');
     }
 
+    function validateBranchStock() {
+        const stockVal = parseFloat(document.getElementById('m_stock').value) || 0;
+        const branchEl = document.getElementById('m_branch');
+        const errEl = document.getElementById('m_branch_error');
+
+        if (stockVal > 0 && branchEl.value === '') {
+            errEl.classList.remove('hidden');
+            branchEl.classList.remove('border-gray-300');
+            branchEl.classList.add('border-red-500');
+            return false;
+        } else {
+            errEl.classList.add('hidden');
+            branchEl.classList.remove('border-red-500');
+            branchEl.classList.add('border-gray-300');
+            return true;
+        }
+    }
+
     document.getElementById('productForm').addEventListener('submit', async function(e) {
         e.preventDefault();
+
+        if (!validateBranchStock()) {
+            document.getElementById('m_branch').focus();
+            return;
+        }
 
         let mode = document.getElementById('modalMode').value;
         const recordId = document.getElementById('recordId').value;

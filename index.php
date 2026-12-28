@@ -114,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 
     body {
-        font-family: 'Prompt', sans-serif;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
         background-color: #F4F6F9;
         opacity: 0;
         transition: opacity 0.15s ease-in;
@@ -146,6 +146,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     tailwind.config = {
         theme: {
             extend: {
+                fontFamily: {
+                    sans: ['"Segoe UI"', 'system-ui', '-apple-system', 'sans-serif']
+                },
                 colors: {
                     primary: '#5B4EFA',
                     sidebar: '#1E1B3A',

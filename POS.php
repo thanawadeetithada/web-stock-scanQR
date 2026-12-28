@@ -339,7 +339,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         theme: {
             extend: {
                 fontFamily: {
-                    sans: ['Prompt', 'sans-serif']
+                    sans: ['"Segoe UI"', 'system-ui', '-apple-system', 'sans-serif']
                 },
                 colors: {
                     sidebar: '#1E1B3A',
@@ -364,7 +364,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 
     body {
-        font-family: 'Prompt', sans-serif;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
         background-color: #F4F6F9;
         padding-top: env(safe-area-inset-top);
         padding-bottom: env(safe-area-inset-bottom);
@@ -493,7 +493,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <i class='bx bx-cube-alt text-xl shrink-0'></i>
                         <span class="text-sm font-medium">สต๊อกสินค้า (Inventory)</span>
                     </a>
-                    <div class="space-y-1">
+                    <div id="adminStockMenu" class="hidden space-y-1">
                         <a href="purchase_order.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                             <i class='bx bx-barcode text-xl shrink-0'></i>
                             <span class="text-sm font-medium">การจัดการสต๊อก</span>
@@ -1145,6 +1145,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 adminMenu.classList.remove('hidden');
                 adminMenu.classList.add('flex');
             }
+            const stockMenu = document.getElementById('adminStockMenu');
+            if (stockMenu) stockMenu.classList.remove('hidden');
         }
 
         updateClock();

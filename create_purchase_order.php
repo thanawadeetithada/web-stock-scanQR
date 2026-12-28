@@ -202,14 +202,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         tailwind.config = {
             theme: {
                 extend: {
-                    fontFamily: { sans: ['Prompt', 'sans-serif'] },
+                    fontFamily: { sans: ['"Segoe UI"', 'system-ui', '-apple-system', 'sans-serif'] },
                     colors: { sidebar: '#1E1B3A', primary: '#5B4EFA', bglight: '#F4F6F9' }
                 }
             }
         }
     </script>
     <style>
-        body { font-family: 'Prompt', sans-serif; background-color: #F4F6F9; }
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background-color: #F4F6F9; }
         .content-area::-webkit-scrollbar { width: 6px; height: 6px; }
         .content-area::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
     </style>
@@ -260,7 +260,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <i class='bx bx-cube-alt text-xl shrink-0'></i>
                         <span class="text-sm font-medium">สต๊อกสินค้า (Inventory)</span>
                     </a>
-                    <div class="space-y-1">
+                    <div id="adminStockMenu" class="hidden space-y-1">
                         <a href="purchase_order.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-primary text-white shadow-lg transition">
                             <i class='bx bx-barcode text-xl shrink-0'></i>
                             <span class="text-sm font-medium">การจัดการสต๊อก</span>
@@ -563,11 +563,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     return false;
                 }
                 currentUserSession = session.user;
+                const role = (currentUserSession.role || '').toLowerCase();
+
+                if (role !== 'admin' && role !== 'superadmin') {
+                    showLoading(false);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'ปฏิเสธการเข้าถึง',
+                        text: 'คุณไม่มีสิทธิ์เข้าถึงหน้านี้ (เฉพาะผู้ดูแลระบบ)',
+                        confirmButtonText: 'กลับหน้าหลัก',
+                        confirmButtonColor: '#5B4EFA',
+                        heightAuto: false,
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        backdrop: 'rgba(15, 23, 42, 0.75)',
+                        customClass: {
+                            container: 'backdrop-blur-md'
+                        }
+                    }).then(() => { window.location.href = 'POS.php'; });
+                    return false;
+                }
+
                 document.getElementById('staffNameDisplay').innerText = currentUserSession.name || '-';
-                document.getElementById('staffRoleDisplay').innerText = (currentUserSession.role || '').toUpperCase();
-                if (currentUserSession.role === 'admin' || currentUserSession.role === 'superadmin') {
+                document.getElementById('staffRoleDisplay').innerText = role.toUpperCase();
+                if (role === 'admin' || role === 'superadmin') {
                     document.getElementById('adminSidebarMenu').classList.remove('hidden');
                     document.getElementById('adminSidebarMenu').classList.add('flex');
+                    const stockMenu = document.getElementById('adminStockMenu');
+                    if (stockMenu) stockMenu.classList.remove('hidden');
                 }
                 return true;
             } catch (e) {
