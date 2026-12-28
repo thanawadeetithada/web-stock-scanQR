@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     try {
         // 1. ดึงข้อมูลสาขาทั้งหมด
         if ($action === 'getManageBranches') {
-            $sql = "SELECT branch_id, branch_name, status, created_at FROM branches ORDER BY branch_id ASC";
+            $sql = "SELECT branch_id, branch_name, channel, region, status FROM branches ORDER BY branch_id ASC";
             $result = $conn->query($sql);
             if (!$result) {
                 throw new Exception("เกิดข้อผิดพลาดในการดึงข้อมูล: " . $conn->error);
@@ -19,17 +19,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             $branches = [];
             while ($row = $result->fetch_assoc()) {
-                $dateFormatted = '';
-                if (!empty($row['created_at'])) {
-                    $ts = strtotime($row['created_at']);
-                    $dateFormatted = $ts ? date('n/j/Y H:i:s', $ts) : $row['created_at'];
-                }
-
                 $branches[] = [
-                    'code'   => trim($row['branch_id']),
-                    'name'   => trim($row['branch_name']),
-                    'status' => trim($row['status']) ?: 'เปิด',
-                    'date'   => $dateFormatted
+                    'code'    => trim($row['branch_id']),
+                    'name'    => trim($row['branch_name']),
+                    'channel' => trim($row['channel'] ?? ''),
+                    'region'  => trim($row['region'] ?? ''),
+                    'status'  => trim($row['status']) ?: 'เปิด'
                 ];
             }
             echo json_encode(['success' => true, 'data' => $branches]);
@@ -40,6 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         if ($action === 'addBranchAdmin') {
             $newCode = strtoupper(trim($_POST['code'] ?? ''));
             $name    = trim($_POST['name'] ?? '');
+            $channel = trim($_POST['channel'] ?? '');
+            $region  = trim($_POST['region'] ?? '');
             $status  = trim($_POST['status'] ?? 'เปิด');
 
             if ($newCode === '' || $name === '') {
@@ -57,8 +54,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $stmtCheck->close();
 
             $createdAt = date('Y-m-d H:i:s');
-            $stmtIns = $conn->prepare("INSERT INTO branches (branch_id, branch_name, status, created_at) VALUES (?, ?, ?, ?)");
-            $stmtIns->bind_param("ssss", $newCode, $name, $status, $createdAt);
+            $stmtIns = $conn->prepare("INSERT INTO branches (branch_id, branch_name, channel, region, status, created_at) VALUES (?, ?, ?, ?, ?, ?)");
+            $stmtIns->bind_param("ssssss", $newCode, $name, $channel, $region, $status, $createdAt);
             
             if (!$stmtIns->execute()) {
                 $err = $stmtIns->error;
@@ -76,6 +73,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $oldCodeUpper = strtoupper(trim($_POST['oldCode'] ?? ''));
             $newCodeUpper = strtoupper(trim($_POST['code'] ?? ''));
             $name         = trim($_POST['name'] ?? '');
+            $channel      = trim($_POST['channel'] ?? '');
+            $region       = trim($_POST['region'] ?? '');
             $status       = trim($_POST['status'] ?? 'เปิด');
 
             if ($newCodeUpper === '' || $name === '') {
@@ -104,8 +103,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $stmtDup->close();
             }
 
-            $stmtUpd = $conn->prepare("UPDATE branches SET branch_id = ?, branch_name = ?, status = ? WHERE UPPER(branch_id) = ?");
-            $stmtUpd->bind_param("ssss", $newCodeUpper, $name, $status, $oldCodeUpper);
+            $stmtUpd = $conn->prepare("UPDATE branches SET branch_id = ?, branch_name = ?, channel = ?, region = ?, status = ? WHERE UPPER(branch_id) = ?");
+            $stmtUpd->bind_param("ssssss", $newCodeUpper, $name, $channel, $region, $status, $oldCodeUpper);
             
             if (!$stmtUpd->execute()) {
                 $err = $stmtUpd->error;
@@ -215,7 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
 <body class="flex h-screen overflow-hidden text-gray-800 relative">
 
-    <!-- Loading Overlay (บังทั้งหน้าจอรวม Sidebar ระหว่างรอโหลดข้อมูลและไอคอน) -->
+    <!-- Loading Overlay -->
     <div id="loadingOverlay"
         class="fixed inset-0 bg-white/90 z-[60] flex flex-col items-center justify-center backdrop-blur-sm">
         <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none"
@@ -268,6 +267,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <i class='bx bx-cube-alt text-xl shrink-0'></i>
                         <span class="text-sm font-medium">สต๊อกสินค้า (Inventory)</span>
                     </a>
+                    <div class="space-y-1">
+                        <a href="purchase_order.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-barcode text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">การจัดการสต๊อก</span>
+                        </a>
+                        <div class="relative ml-5 pl-5 mt-1 space-y-1">
+                            <div class="absolute left-0 top-0 bottom-4 w-px bg-white/20"></div>
+                            <a href="purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
+                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                                <span class="w-1 h-1 rounded-full bg-current shrink-0"></span>
+                                <span>สั่งซื้อสินค้า / วัตถุดิบ</span>
+                            </a>
+                            <a href="create_purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
+                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                                <span class="w-1 h-1 rounded-full bg-current shrink-0"></span>
+                                <span>+ สร้างใบสั่งซื้อ</span>
+                            </a>
+                        </div>
+                    </div>
                     <a href="in-out.php"
                         class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                         <i class='bx bx-history text-xl shrink-0'></i>
@@ -348,11 +366,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             <!-- Tools Bar -->
             <div
                 class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 md:p-6 mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div class="relative w-full sm:w-64 flex items-center">
+                <div class="relative w-full sm:w-80 flex items-center">
                     <i class='bx bx-search absolute left-3 text-gray-400 text-lg pointer-events-none'></i>
                     <input type="text" id="searchInput" onkeyup="searchBranch()"
                         class="w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary outline-none text-sm shadow-sm"
-                        placeholder="ค้นหารหัส หรือ ชื่อสาขา...">
+                        placeholder="ค้นหารหัส, ชื่อสาขา, ช่องทาง หรือภูมิภาค...">
                 </div>
                 <button onclick="openAddModal()"
                     class="w-full sm:w-auto bg-primary hover:bg-indigo-700 text-white px-5 py-1.5 rounded-lg font-medium shadow-sm transition flex items-center justify-center gap-2 whitespace-nowrap">
@@ -368,8 +386,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             <tr>
                                 <th class="py-4 px-6 font-medium">รหัสสาขา</th>
                                 <th class="py-4 px-6 font-medium">ชื่อสาขา</th>
+                                <th class="py-4 px-6 font-medium">ช่องทาง</th>
+                                <th class="py-4 px-6 font-medium">ภูมิภาค</th>
                                 <th class="py-4 px-6 font-medium text-center">สถานะ</th>
-                                <th class="py-4 px-6 font-medium">วันที่สร้าง</th>
                                 <th class="py-4 px-6 font-medium text-center w-40">จัดการ</th>
                             </tr>
                         </thead>
@@ -403,7 +422,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     <!-- Modal (Add / Edit) -->
     <div id="branchModal"
         class="fixed inset-0 bg-black/60 hidden items-center justify-center z-50 backdrop-blur-sm transition-opacity opacity-0">
-        <div class="bg-white rounded-2xl shadow-2xl w-[90%] max-w-md overflow-hidden transform scale-95 transition-transform flex flex-col"
+        <div class="bg-white rounded-2xl shadow-2xl w-[90%] max-w-md overflow-hidden transform scale-95 transition-transform flex flex-col max-h-[90vh]"
             id="branchModalContent">
             <div class="bg-gray-50 p-5 border-b flex justify-between items-center shrink-0">
                 <h3 class="font-bold text-gray-800 text-lg flex items-center gap-2" id="modalTitle">
@@ -412,7 +431,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 <button onclick="closeModal('branchModal')" class="text-gray-400 hover:text-gray-600 text-2xl"><i
                         class='bx bx-x'></i></button>
             </div>
-            <div class="p-6 space-y-4">
+            <div class="p-6 space-y-4 overflow-y-auto">
                 <input type="hidden" id="oldCode">
                 <input type="hidden" id="actionType" value="add">
 
@@ -437,6 +456,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     <input type="text" id="branchName"
                         class="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-primary outline-none transition"
                         placeholder="ระบุชื่อสาขา">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">ช่องทาง</label>
+                    <input type="text" id="branchChannel"
+                        class="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-primary outline-none transition"
+                        placeholder="เช่น Central, Robinson">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">ภูมิภาค</label>
+                    <input type="text" id="branchRegion"
+                        class="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:bg-white focus:border-primary outline-none transition"
+                        placeholder="เช่น กรุงเทพและปริมณฑล, ภาคเหนือ">
                 </div>
 
                 <div>
@@ -465,6 +498,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     let filteredBranches = [];
     let currentPage = 1;
     const rowsPerPage = 10;
+
+    // ฟังก์ชันช่วยป้องกันอักขระพิเศษใน HTML / Attribute
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
 
     // ฟังก์ชันส่ง Request ไปยัง managebranch.php เอง
     async function postToSelf(action, params = {}) {
@@ -495,7 +538,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             title: 'กรุณาเข้าสู่ระบบ',
             text: 'คุณต้องเข้าสู่ระบบก่อนใช้งานหน้านี้',
             confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
-            allowOutsideClick: false
+            allowOutsideClick: false,
+                allowEscapeKey: false,
+                backdrop: 'rgba(15, 23, 42, 0.75)',
+                customClass: {
+                    container: 'backdrop-blur-md'
+                }
         }).then((result) => {
             if (result.isConfirmed) {
                 window.location.href = "index.php";
@@ -510,7 +558,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             title: 'เซสชั่นหมดอายุ',
             text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
             confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
-            allowOutsideClick: false
+            allowOutsideClick: false,
+                allowEscapeKey: false,
+                backdrop: 'rgba(15, 23, 42, 0.75)',
+                customClass: {
+                    container: 'backdrop-blur-md'
+                }
         }).then((result) => {
             if (result.isConfirmed) {
                 window.location.href = "index.php";
@@ -541,7 +594,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 title: 'ปฏิเสธการเข้าถึง',
                 text: 'คุณไม่มีสิทธิ์เข้าถึงหน้านี้ (เฉพาะผู้ดูแลระบบ)',
                 confirmButtonText: 'กลับไปหน้าหลัก',
-                allowOutsideClick: false
+                confirmButtonColor: '#5B4EFA',
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                backdrop: 'rgba(15, 23, 42, 0.75)',
+                customClass: {
+                    container: 'backdrop-blur-md'
+                }
             }).then(() => {
                 window.location.href = "POS.php";
             });
@@ -602,7 +661,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             const res = await postToSelf('getManageBranches');
             if (res.success) {
                 branchesData = res.data || [];
-                searchBranch(); // <-- แก้จาก renderTable(); เป็นบรรทัดนี้
+                searchBranch();
             } else {
                 Swal.fire('ข้อผิดพลาด', res.message, 'error');
             }
@@ -638,19 +697,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-gray-50 transition-colors duration-150";
                 tr.innerHTML = `
-                        <td class="py-4 px-6 font-mono text-primary font-semibold">${branch.code}</td>
-                        <td class="py-4 px-6 text-gray-800 font-medium">${branch.name}</td>
+                        <td class="py-4 px-6 font-mono text-primary font-semibold">${escapeHtml(branch.code)}</td>
+                        <td class="py-4 px-6 text-gray-800 font-medium">${escapeHtml(branch.name)}</td>
+                        <td class="py-4 px-6 text-gray-600">${branch.channel ? escapeHtml(branch.channel) : '-'}</td>
+                        <td class="py-4 px-6 text-gray-600">${branch.region ? escapeHtml(branch.region) : '-'}</td>
                         <td class="py-4 px-6 text-center">${statusBadge}</td>
-                        <td class="py-4 px-6 text-gray-500 text-sm">${branch.date}</td>
                         <td class="py-4 px-6 text-center">
                             <div class="flex items-center justify-center gap-2">
-                                <button onclick="toggleStatus('${branch.code}', '${branch.name}', '${isClosed ? 'เปิด' : 'ปิด'}')" class="w-8 h-8 rounded-lg hover:bg-gray-100 transition flex items-center justify-center" title="${toggleTitle}">
+                                <button onclick="toggleStatus('${escapeHtml(branch.code)}', '${escapeHtml(branch.name)}', '${isClosed ? 'เปิด' : 'ปิด'}')" class="w-8 h-8 rounded-lg hover:bg-gray-100 transition flex items-center justify-center" title="${toggleTitle}">
                                     <i class='bx ${toggleIcon} text-2xl'></i>
                                 </button>
-                                <button onclick="openEditModal('${branch.code}', '${branch.name}', '${branch.status}')" class="w-8 h-8 rounded-lg text-gray-500 hover:bg-gray-100 transition flex items-center justify-center" title="แก้ไข">
+                                <button onclick="openEditModalByCode('${escapeHtml(branch.code)}')" class="w-8 h-8 rounded-lg text-gray-500 hover:bg-gray-100 transition flex items-center justify-center" title="แก้ไข">
                                     <i class='bx bx-edit text-lg'></i>
                                 </button>
-                                <button onclick="confirmDelete('${branch.code}', '${branch.name}')" class="w-8 h-8 rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-500 transition flex items-center justify-center" title="ลบ">
+                                <button onclick="confirmDelete('${escapeHtml(branch.code)}', '${escapeHtml(branch.name)}')" class="w-8 h-8 rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-500 transition flex items-center justify-center" title="ลบ">
                                     <i class='bx bx-trash text-lg'></i>
                                 </button>
                             </div>
@@ -664,8 +724,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     function searchBranch() {
         const searchTerm = document.getElementById('searchInput').value.toLowerCase();
         filteredBranches = branchesData.filter(b =>
-            b.code.toLowerCase().includes(searchTerm) ||
-            b.name.toLowerCase().includes(searchTerm)
+            (b.code || '').toLowerCase().includes(searchTerm) ||
+            (b.name || '').toLowerCase().includes(searchTerm) ||
+            (b.channel || '').toLowerCase().includes(searchTerm) ||
+            (b.region || '').toLowerCase().includes(searchTerm)
         );
         currentPage = 1;
         renderTableWithPagination();
@@ -739,6 +801,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             "<i class='bx bx-plus-circle text-primary text-xl'></i> เพิ่มสาขาใหม่";
         document.getElementById('branchCode').value = '';
         document.getElementById('branchName').value = '';
+        document.getElementById('branchChannel').value = '';
+        document.getElementById('branchRegion').value = '';
         document.getElementById('branchStatus').value = 'เปิด';
         document.getElementById('oldCode').value = '';
 
@@ -746,13 +810,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         openModal('branchModal');
     }
 
-    function openEditModal(code, name, status) {
+    function openEditModalByCode(code) {
+        const branch = branchesData.find(b => b.code === code);
+        if (!branch) return;
+
         document.getElementById('actionType').value = 'edit';
         document.getElementById('modalTitle').innerHTML = "<i class='bx bx-edit text-primary text-xl'></i> แก้ไขสาขา";
-        document.getElementById('branchCode').value = code;
-        document.getElementById('oldCode').value = code;
-        document.getElementById('branchName').value = name;
-        document.getElementById('branchStatus').value = status;
+        document.getElementById('branchCode').value = branch.code;
+        document.getElementById('oldCode').value = branch.code;
+        document.getElementById('branchName').value = branch.name;
+        document.getElementById('branchChannel').value = branch.channel || '';
+        document.getElementById('branchRegion').value = branch.region || '';
+        document.getElementById('branchStatus').value = branch.status;
         openModal('branchModal');
     }
 
@@ -777,6 +846,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         const code = document.getElementById('branchCode').value.trim();
         const oldCode = document.getElementById('oldCode').value.trim();
         const name = document.getElementById('branchName').value.trim();
+        const channel = document.getElementById('branchChannel').value.trim();
+        const region = document.getElementById('branchRegion').value.trim();
         const status = document.getElementById('branchStatus').value;
 
         if (!code || !name) {
@@ -793,6 +864,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 code,
                 oldCode,
                 name,
+                channel,
+                region,
                 status
             });
             if (res.success) {

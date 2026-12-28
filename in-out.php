@@ -455,6 +455,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <i class='bx bx-cube-alt text-xl shrink-0'></i>
                         <span class="text-sm font-medium">สต๊อกสินค้า (Inventory)</span>
                     </a>
+                    <div class="space-y-1">
+                        <a href="purchase_order.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-barcode text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">การจัดการสต๊อก</span>
+                        </a>
+                        <div class="relative ml-5 pl-5 mt-1 space-y-1">
+                            <div class="absolute left-0 top-0 bottom-4 w-px bg-white/20"></div>
+                            <a href="purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
+                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                                <span class="w-1 h-1 rounded-full bg-current shrink-0"></span>
+                                <span>สั่งซื้อสินค้า / วัตถุดิบ</span>
+                            </a>
+                            <a href="create_purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
+                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                                <span class="w-1 h-1 rounded-full bg-current shrink-0"></span>
+                                <span>+ สร้างใบสั่งซื้อ</span>
+                            </a>
+                        </div>
+                    </div>
                     <a href="in-out.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-primary text-white shadow-lg transition">
                         <i class='bx bx-history text-xl shrink-0'></i>
                         <span class="text-sm font-medium leading-tight">ประวัติการขายและตัดสต๊อกสินค้า</span>
@@ -788,7 +807,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 text: 'คุณต้องเข้าสู่ระบบก่อนใช้งานหน้านี้',
                 confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
                 confirmButtonColor: '#5B4EFA',
-                allowOutsideClick: false
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                backdrop: 'rgba(15, 23, 42, 0.75)',
+                customClass: {
+                    container: 'backdrop-blur-md'
+                }
             }).then((result) => {
                 if (result.isConfirmed) { window.location.href = "index.php"; }
             });
@@ -802,7 +826,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
                 confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
                 confirmButtonColor: '#5B4EFA',
-                allowOutsideClick: false
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                backdrop: 'rgba(15, 23, 42, 0.75)',
+                customClass: {
+                    container: 'backdrop-blur-md'
+                }
             }).then((result) => {
                 if (result.isConfirmed) { window.location.href = "index.php"; }
             });

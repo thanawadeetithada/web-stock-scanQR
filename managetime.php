@@ -481,6 +481,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <i class='bx bx-cube-alt text-xl shrink-0'></i>
                         <span class="text-sm font-medium">สต๊อกสินค้า (Inventory)</span>
                     </a>
+                    <div class="space-y-1">
+                        <a href="purchase_order.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-barcode text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">การจัดการสต๊อก</span>
+                        </a>
+                        <div class="relative ml-5 pl-5 mt-1 space-y-1">
+                            <div class="absolute left-0 top-0 bottom-4 w-px bg-white/20"></div>
+                            <a href="purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
+                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                                <span class="w-1 h-1 rounded-full bg-current shrink-0"></span>
+                                <span>สั่งซื้อสินค้า / วัตถุดิบ</span>
+                            </a>
+                            <a href="create_purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
+                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                                <span class="w-1 h-1 rounded-full bg-current shrink-0"></span>
+                                <span>+ สร้างใบสั่งซื้อ</span>
+                            </a>
+                        </div>
+                    </div>
                     <a href="in-out.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                         <i class='bx bx-history text-xl shrink-0'></i>
                         <span class="text-sm font-medium leading-tight">ประวัติการขายและตัดสต๊อกสินค้า</span>
@@ -890,7 +909,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     text: 'คุณต้องเข้าสู่ระบบก่อนใช้งานหน้านี้',
                     confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
                     confirmButtonColor: '#5B4EFA',
-                    allowOutsideClick: false
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    backdrop: 'rgba(15, 23, 42, 0.75)',
+                    customClass: {
+                        container: 'backdrop-blur-md'
+                    }
                 }).then(() => { window.location.href = "index.php"; });
                 return false;
             }
@@ -908,7 +932,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
                         confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
                         confirmButtonColor: '#5B4EFA',
-                        allowOutsideClick: false
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        backdrop: 'rgba(15, 23, 42, 0.75)',
+                        customClass: {
+                            container: 'backdrop-blur-md'
+                        }
                     }).then(() => { window.location.href = "index.php"; });
                     return false;
                 }
@@ -920,11 +949,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     showLoading(false);
                     Swal.fire({
                         icon: 'error',
-                        title: 'ไม่มีสิทธิ์เข้าถึง',
-                        text: 'หน้านี้สำหรับผู้ดูแลระบบ (Admin) เท่านั้น',
+                        title: 'ปฏิเสธการเข้าถึง',
+                        text: 'คุณไม่มีสิทธิ์เข้าถึงหน้านี้ (เฉพาะผู้ดูแลระบบ)',
                         confirmButtonText: 'กลับหน้าหลัก',
                         confirmButtonColor: '#5B4EFA',
-                        allowOutsideClick: false
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        backdrop: 'rgba(15, 23, 42, 0.75)',
+                        customClass: {
+                            container: 'backdrop-blur-md'
+                        }
                     }).then(() => { window.location.href = "POS.php"; });
                     return false;
                 }
@@ -1090,7 +1124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             const prevVal = isBranchInitialized ? currentSelectedBranch : '';
             branchListArray = [];
 
-            if (rawBranches.length > 1) {
+            if (rawBranches.length > 0) {
                 branchListArray.push({ id: '', name: 'ทั้งหมด', status: 'เปิด' });
                 if (prevVal !== '' && rawBranches.some(b => b.id === prevVal)) {
                     const found = rawBranches.find(b => b.id === prevVal);
@@ -1101,11 +1135,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     textEl.innerText = 'ทั้งหมด (ทุกสาขา)';
                 }
                 rawBranches.forEach(b => branchListArray.push(b));
-                btn.disabled = false;
-            } else if (rawBranches.length === 1) {
-                currentSelectedBranch = rawBranches[0].id;
-                textEl.innerText = rawBranches[0].name;
-                branchListArray.push(rawBranches[0]);
                 btn.disabled = false;
             } else {
                 currentSelectedBranch = '';
@@ -1132,9 +1161,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 if (res.unauthorized) {
                     Swal.fire({
                         icon: 'error',
-                        title: 'ไม่มีสิทธิ์เข้าถึง',
+                        title: 'ปฏิเสธการเข้าถึง',
                         text: res.message,
-                        confirmButtonColor: '#5B4EFA'
+                        confirmButtonColor: '#5B4EFA',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false,
+                        backdrop: 'rgba(15, 23, 42, 0.75)',
+                        customClass: {
+                            container: 'backdrop-blur-md'
+                        }
                     }).then(() => { window.location.href = "POS.php"; });
                     return;
                 }
@@ -1220,7 +1255,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             emptyState.classList.remove('flex');
 
             data.forEach(item => {
-                const initial = item.full_name ? item.full_name.charAt(0) : '?';
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-gray-50 transition-colors duration-150";
 
@@ -1244,7 +1278,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     <td class="py-3.5 px-4 sm:px-6 font-mono text-xs text-gray-500">${item.user_code}</td>
                     <td class="py-3.5 px-4 sm:px-6 font-medium text-gray-800">
                         <div class="flex items-center gap-2.5">
-                            <div class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold shrink-0">${initial}</div>
                             <span>${item.full_name}</span>
                         </div>
                     </td>

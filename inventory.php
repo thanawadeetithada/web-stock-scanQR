@@ -79,8 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 if ($sku === '') continue;
 
                 $branchIdInStock = trim((string)($s['branch_id'] ?? ''));
-                if (in_array($branchIdInStock, $allowedBranches, true)) {
-                    $branchDisplayName = $branchMap[$branchIdInStock] ?? $branchIdInStock;
+                if ($branchIdInStock === '' || in_array($branchIdInStock, $allowedBranches, true)) {
+                    $branchDisplayName = $branchIdInStock === '' ? '-' : ($branchMap[$branchIdInStock] ?? $branchIdInStock);
 
                     $expRaw = trim((string)($s['exp_date'] ?? ''));
                     $expDateIso = '';
@@ -135,7 +135,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $pData            = json_decode($_POST['pData'] ?? '{}', true);
 
             $sku         = trim((string)($pData['sku'] ?? ''));
-            $branch      = trim((string)($pData['branch'] ?? ''));
             $category    = trim((string)($pData['category'] ?? ''));
             $name        = trim((string)($pData['name'] ?? ''));
             $description = trim((string)($pData['description'] ?? ''));
@@ -147,6 +146,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $commission  = (float)($pData['commission'] ?? 0);
             $barcode     = trim((string)($pData['barcode'] ?? ''));
             $removeImage = !empty($pData['removeImage']);
+
+            $branch = trim((string)($pData['branch'] ?? ''));
 
             if ($sku === '' || $branch === '' || $name === '') {
                 echo json_encode(['success' => false, 'message' => 'กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน']);
@@ -259,15 +260,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
     }
 
-    // 3. ลบข้อมูลสินค้า (สำหรับ Admin / Superadmin)
     if ($action === 'deleteProductRecord') {
         try {
             $recordId = (int)($_POST['recordId'] ?? 0);
             $sku      = trim($_POST['sku'] ?? '');
             $branchId = trim($_POST['branchId'] ?? '');
 
-            $imgToDelete = '';
-            if ($recordId > 0) {
+            $imgToDelete = [];
+            if ($sku !== '' && $branchId === 'ALL') {
+                $stmtGet = $conn->prepare("SELECT image_url FROM stocks WHERE sku = ?");
+                $stmtGet->bind_param("s", $sku);
+            } elseif ($recordId > 0) {
                 $stmtGet = $conn->prepare("SELECT image_url FROM stocks WHERE id = ? LIMIT 1");
                 $stmtGet->bind_param("i", $recordId);
             } else {
@@ -276,13 +279,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             }
             if ($stmtGet) {
                 $stmtGet->execute();
-                if ($rImg = $stmtGet->get_result()->fetch_assoc()) {
-                    $imgToDelete = trim((string)($rImg['image_url'] ?? ''));
+                $resImg = $stmtGet->get_result();
+                while ($rImg = $resImg->fetch_assoc()) {
+                    $url = trim((string)($rImg['image_url'] ?? ''));
+                    if ($url !== '') $imgToDelete[] = $url;
                 }
                 $stmtGet->close();
             }
 
-            if ($recordId > 0) {
+            if ($sku !== '' && $branchId === 'ALL') {
+                $stmt = $conn->prepare("DELETE FROM stocks WHERE sku = ?");
+                if (!$stmt) throw new Exception($conn->error);
+                $stmt->bind_param("s", $sku);
+            } elseif ($recordId > 0) {
                 $stmt = $conn->prepare("DELETE FROM stocks WHERE id = ?");
                 if (!$stmt) throw new Exception($conn->error);
                 $stmt->bind_param("i", $recordId);
@@ -294,8 +303,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             if ($stmt->execute()) {
                 $stmt->close();
-                if ($imgToDelete !== '') {
-                    $filePath = __DIR__ . '/' . ltrim($imgToDelete, '/');
+                foreach ($imgToDelete as $imgPath) {
+                    $filePath = __DIR__ . '/' . ltrim($imgPath, '/');
                     if (is_file($filePath)) @unlink($filePath);
                 }
                 echo json_encode(['success' => true, 'message' => 'ลบข้อมูลสินค้าสำเร็จ']);
@@ -311,11 +320,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
     }
 
-    // 4. นำเข้าสินค้าด้วยไฟล์ CSV
+    // 4. นำเข้าสินค้าด้วยไฟล์ Excel / CSV
     if ($action === 'importProductsCsv') {
         try {
             if (!isset($_FILES['csv_file']) || $_FILES['csv_file']['error'] !== UPLOAD_ERR_OK) {
-                throw new Exception("กรุณาเลือกไฟล์ CSV ที่ต้องการนำเข้า");
+                throw new Exception("กรุณาเลือกไฟล์ Excel / CSV ที่ต้องการนำเข้า");
             }
 
             $ext = strtolower(pathinfo($_FILES['csv_file']['name'], PATHINFO_EXTENSION));
@@ -327,10 +336,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $tmpPath = $_FILES['csv_file']['tmp_name'];
             $rawContent = file_get_contents($tmpPath);
             if ($rawContent === false || trim($rawContent) === '') {
-                throw new Exception("ไฟล์ CSV ว่างเปล่าหรือไม่สามารถอ่านไฟล์ได้");
+                throw new Exception("ไฟล์ Excel / CSV ว่างเปล่าหรือไม่สามารถอ่านไฟล์ได้");
             }
 
-            // ลบ UTF-8 BOM และแปลงรหัสภาษาไทยจาก Excel (Windows-874 / TIS-620) เป็น UTF-8 อัตโนมัติ
             $rawContent = preg_replace('/^\xEF\xBB\xBF/', '', $rawContent);
             if (!mb_check_encoding($rawContent, 'UTF-8')) {
                 $rawContent = mb_convert_encoding($rawContent, 'UTF-8', 'Windows-874, TIS-620, ISO-8859-1');
@@ -340,25 +348,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             fwrite($handle, $rawContent);
             rewind($handle);
 
-            $headerRow = fgetcsv($handle);
+                        $headerRow = fgetcsv($handle);
             if (!$headerRow || count($headerRow) === 0) {
                 fclose($handle);
-                throw new Exception("ไม่พบหัวคอลัมน์ในไฟล์ CSV");
+                throw new Exception("ไม่พบหัวคอลัมน์ในไฟล์ Excel / CSV");
             }
 
-            // จับคู่ชื่อหัวคอลัมน์ (ไม่สนตัวพิมพ์เล็ก-ใหญ่)
-            $colMap = [];
-            foreach ($headerRow as $idx => $colName) {
-                $cleanCol = strtolower(trim((string)$colName));
-                $colMap[$cleanCol] = $idx;
-            }
-
-            if (!isset($colMap['sku']) || !isset($colMap['product_name'])) {
+            // ตรวจสอบแค่ว่ามีคอลัมน์อย่างน้อย 4 คอลัมน์ (A-D เพื่อให้มี SKU และ ชื่อสินค้า)
+            if (count($headerRow) < 4) {
                 fclose($handle);
-                throw new Exception("ไฟล์ CSV ต้องมีหัวคอลัมน์ 'sku' และ 'product_name' เป็นอย่างน้อย");
+                throw new Exception("รูปแบบไฟล์ไม่ถูกต้อง กรุณาจัดคอลัมน์ตามลำดับ A ถึง K ให้ตรงกับไฟล์ตัวอย่าง");
             }
 
-            // ดึงรหัสสาขาทั้งหมดเพื่อใช้ตรวจสอบ/แปลงชื่อสาขาเป็น branch_id
             $validBranches = [];
             $branchNameToId = [];
             $resBr = $conn->query("SELECT branch_id, branch_name FROM branches");
@@ -381,24 +382,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             $inserted = 0;
             $skipped  = 0;
-            $rowNum   = 1;
+
+            // ฟังก์ชันล้างค่า Text จาก Excel เช่น ="901012073301" หรือ '901012073301 ให้เป็นข้อความล้วน
+            $cleanTextVal = function($val) {
+                $val = trim((string)$val);
+                if (preg_match('/^="?(.*?)"?$/', $val, $m)) {
+                    $val = $m[1];
+                }
+                if (substr($val, 0, 1) === "'") {
+                    $val = substr($val, 1);
+                }
+                return trim($val);
+            };
 
             while (($row = fgetcsv($handle)) !== false) {
-                $rowNum++;
-                // ข้ามแถวว่างทั้งหมด
                 if (count(array_filter($row, fn($v) => trim((string)$v) !== '')) === 0) {
                     continue;
                 }
 
-                $getVal = function($key) use ($colMap, $row) {
-                    return isset($colMap[$key]) && isset($row[$colMap[$key]]) ? trim((string)$row[$colMap[$key]]) : '';
+                // ดึงค่าตามตำแหน่งคอลัมน์ (0=A, 1=B, 2=C, ...) แทนชื่อหัวคอลัมน์
+                $getVal = function($index) use ($row, $cleanTextVal) {
+                    return isset($row[$index]) ? $cleanTextVal($row[$index]) : '';
                 };
 
-                $sku         = $getVal('sku');
-                $productName = $getVal('product_name');
-                $branchRaw   = $getVal('branch_id') ?: $defaultBranch;
+                $sku         = $getVal(0); // A: SKU
+                $branchRaw   = $getVal(1) ?: $defaultBranch; // B: รหัสสาขา
+                $category    = $getVal(2); // C: หมวดหมู่
+                $productName = $getVal(3); // D: ชื่อสินค้า
+                $description = $getVal(4); // E: รายละเอียดสินค้า
+                $lot         = $getVal(5); // F: Lot
+                $expRaw      = $getVal(6); // G: วันหมดอายุ
+                $qty         = (int)str_replace(',', '', $getVal(7) ?: '0'); // H: คงเหลือ
+                $price       = (float)str_replace(',', '', $getVal(8) ?: '0'); // I: ราคาขาย
+                $commission  = (float)str_replace(',', '', $getVal(9) ?: '0'); // J: คอมมิชชั่น
+                $barcode     = $getVal(10); // K: บาร์โค้ด
 
-                // รองรับกรณีกรอกชื่อสาขาแทนรหัสสาขา
                 if ($branchRaw !== '' && !isset($validBranches[$branchRaw])) {
                     $lowerBr = strtolower($branchRaw);
                     if (isset($branchNameToId[$lowerBr])) {
@@ -406,17 +424,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     }
                 }
 
-                if ($sku === '' || $productName === '' || $branchRaw === '') {
+                if ($sku === '' || $productName === '' || ($branchRaw === '' && $qty > 0)) {
                     $skipped++;
                     continue;
                 }
 
-                $category    = $getVal('category');
-                $description = $getVal('description');
-                $lot         = $getVal('lot');
-                $expRaw      = $getVal('exp_date');
-                $expDate     = null;
-
+                $expDate = null;
                 if ($expRaw !== '') {
                     if (preg_match('/^\d{4}-\d{2}-\d{2}/', $expRaw)) {
                         $expDate = substr($expRaw, 0, 10);
@@ -428,11 +441,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         if ($ts !== false) $expDate = date('Y-m-d', $ts);
                     }
                 }
-
-                $qty        = (int)str_replace(',', '', $getVal('qty') ?: '0');
-                $price      = (float)str_replace(',', '', $getVal('price') ?: '0');
-                $commission = (float)str_replace(',', '', $getVal('commission') ?: '0');
-                $barcode    = $getVal('barcode');
 
                 $stmt->bind_param("sssssssidds", $sku, $branchRaw, $category, $productName, $description, $lot, $expDate, $qty, $price, $commission, $barcode);
                 if ($stmt->execute()) {
@@ -485,6 +493,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
 
     <script>
     tailwind.config = {
@@ -534,7 +544,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     </style>
 </head>
 
-<body class="flex h-[100dvh] overflow-hidden text-gray-800 relative" onclick="closeDropdownIfClickedOutside(event)">
+<body class="flex h-[100dvh] overflow-hidden text-gray-800 relative">
 
     <!-- Loading Overlay -->
     <div id="loadingOverlay"
@@ -594,6 +604,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <i class='bx bx-cube-alt text-xl shrink-0'></i>
                         <span class="text-sm font-medium">สต๊อกสินค้า (Inventory)</span>
                     </a>
+
+                    <div class="space-y-1">
+                        <a href="purchase_order.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-barcode text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">การจัดการสต๊อก</span>
+                        </a>
+                        <div class="relative ml-5 pl-5 mt-1 space-y-1">
+                            <div class="absolute left-0 top-0 bottom-4 w-px bg-white/20"></div>
+                            <a href="purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
+                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                                <span class="w-1 h-1 rounded-full bg-current shrink-0"></span>
+                                <span>สั่งซื้อสินค้า / วัตถุดิบ</span>
+                            </a>
+                            <a href="create_purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
+                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                                <span class="w-1 h-1 rounded-full bg-current shrink-0"></span>
+                                <span>+ สร้างใบสั่งซื้อ</span>
+                            </a>
+                        </div>
+                    </div>
                     <a href="in-out.php"
                         class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                         <i class='bx bx-history text-xl shrink-0'></i>
@@ -609,18 +639,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     <div id="adminSidebarMenu" class="hidden flex-col space-y-1">
                         <p class="text-xs text-gray-500 mb-2 px-3 mt-4 pt-3 border-t border-white/10">สำหรับผู้ดูแลระบบ
                         </p>
-
-                        <a href="managetime.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <a href="managetime.php"
+                            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                             <i class='bx bx-calendar-check text-xl shrink-0'></i>
                             <span class="text-sm font-medium">จัดการเข้าออกงาน (Admin)</span>
                         </a>
-
                         <a href="managebranch.php"
                             class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                             <i class='bx bx-store-alt text-xl shrink-0'></i>
                             <span class="text-sm font-medium">จัดการสาขา (Admin)</span>
                         </a>
-
                         <a href="manageuser.php"
                             class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                             <i class='bx bx-group text-xl shrink-0'></i>
@@ -681,7 +709,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 <!-- Card Header -->
                 <div
                     class="p-4 sm:p-6 border-b border-gray-100 flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4">
-                    <h3 class="text-base sm:text-xl font-semibold text-gray-800">ระดับสต๊อกปัจจุบัน</h3>
+                    <div>
+                        <h3 class="text-base sm:text-xl font-semibold text-gray-800">ระดับสต๊อกปัจจุบัน</h3>
+                        <p class="text-xs text-gray-400 mt-0.5">คลิกที่รหัสอ้างอิง (SKU) เพื่อดูยอดคงเหลือแยกตามสาขา</p>
+                    </div>
 
                     <div
                         class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 w-full xl:w-auto">
@@ -692,34 +723,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             <i class='bx bx-plus text-lg leading-none'></i> เพิ่มสินค้า
                         </button>
 
-                        <!-- ปุ่มนำเข้าสินค้าด้วยไฟล์ CSV (แสดงเฉพาะ Admin / Superadmin) -->
+                        <!-- ปุ่มนำเข้าสินค้าด้วยไฟล์ Excel / CSV (แสดงเฉพาะ Admin / Superadmin) -->
                         <button id="importCsvBtn" onclick="openImportCsvModal()"
                             class="hidden items-center justify-center gap-2 bg-emerald-600 border border-transparent text-white h-11 sm:h-10 px-4 rounded-xl hover:bg-emerald-700 active:scale-[0.99] transition shadow-sm text-sm font-medium whitespace-nowrap">
-                            <i class='bx bx-upload text-lg leading-none'></i> นำเข้าสินค้าด้วยไฟล์ CSV
+                            <i class='bx bx-upload text-lg leading-none'></i> นำเข้าสินค้าด้วยไฟล์ Excel / CSV
                         </button>
-
-                        <!-- Dropdown สาขา -->
-                        <div class="relative w-full sm:w-auto shrink-0">
-                            <button type="button" id="branchDropdownBtn" onclick="toggleBranchDropdown(event)"
-                                class="w-full sm:w-auto h-11 sm:h-10 bg-white border border-gray-300 text-gray-700 px-3.5 rounded-xl focus:ring-primary focus:border-primary shadow-sm flex justify-between items-center text-sm transition disabled:bg-gray-100 disabled:cursor-not-allowed">
-                                <span id="selectedBranchText" class="truncate">กำลังโหลด...</span>
-                                <i class='bx bx-chevron-down text-lg text-gray-400 shrink-0 ml-2 leading-none'></i>
-                            </button>
-
-                            <!-- เมนู Dropdown -->
-                            <div id="branchDropdownMenu"
-                                class="hidden absolute left-0 sm:left-auto sm:right-0 z-50 w-full sm:w-60 min-w-[220px] mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl">
-                                <div class="p-2 border-b border-gray-100">
-                                    <div class="relative">
-                                        <i class='bx bx-search absolute left-3 top-2.5 text-gray-400'></i>
-                                        <input type="text" id="branchSearchInput" onkeyup="filterBranches()"
-                                            class="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-1 focus:ring-primary"
-                                            placeholder="ค้นหาสาขา...">
-                                    </div>
-                                </div>
-                                <ul id="branchList" class="max-h-52 overflow-y-auto py-1"></ul>
-                            </div>
-                        </div>
 
                         <!-- Search Box -->
                         <div class="relative w-full sm:flex-1 xl:min-w-[260px]">
@@ -743,11 +751,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                 <th class="py-3.5 px-4 sm:px-6 font-medium tracking-wider">ชื่อสินค้า / รายละเอียด</th>
                                 <th class="py-3.5 px-4 sm:px-6 font-medium tracking-wider">หมวดหมู่</th>
                                 <th class="py-3.5 px-4 sm:px-6 font-medium tracking-wider">บาร์โค้ด</th>
-                                <th class="py-3.5 px-4 sm:px-6 font-medium tracking-wider">สาขา/คลัง</th>
-                                <th class="py-3.5 px-4 sm:px-6 font-medium tracking-wider text-right">คงเหลือ</th>
+                                <th class="py-3.5 px-4 sm:px-6 font-medium tracking-wider text-right">คงเหลือรวม</th>
                                 <th class="py-3.5 px-4 sm:px-6 font-medium tracking-wider text-right">ราคา</th>
                                 <th id="commissionTh"
-                                    class="py-3.5 px-4 sm:px-6 font-medium tracking-wider text-right hidden">คอมมิชชั่น</th>
+                                    class="py-3.5 px-4 sm:px-6 font-medium tracking-wider text-right hidden">คอมมิชชั่น
+                                </th>
                                 <th id="actionTh"
                                     class="py-3.5 px-4 sm:px-6 font-medium tracking-wider text-center hidden">จัดการ
                                 </th>
@@ -782,7 +790,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         </div>
     </main>
 
-    <!-- ================= Modal นำเข้าสินค้าด้วยไฟล์ CSV ================= -->
+    <!-- ================= Modal นำเข้าสินค้าด้วยไฟล์ Excel / CSV ================= -->
     <div id="importCsvModal"
         class="hidden fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-3 sm:p-4 backdrop-blur-sm">
         <div class="bg-white rounded-2xl p-5 sm:p-6 w-full max-w-lg shadow-2xl relative max-h-[90dvh] overflow-y-auto">
@@ -791,35 +799,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 <i class='bx bx-x text-2xl sm:text-3xl'></i>
             </button>
             <h2 class="text-lg sm:text-xl font-bold mb-1 text-gray-800 flex items-center gap-2 pr-8">
-                <i class='bx bx-upload text-emerald-600'></i> นำเข้าสินค้าด้วยไฟล์ CSV
+                <i class='bx bx-upload text-emerald-600'></i> นำเข้าสินค้าด้วยไฟล์ Excel / CSV
             </h2>
             <p class="text-xs sm:text-sm text-gray-500 mb-4">เพิ่มรายการสินค้าจำนวนมากเข้าสู่ตารางสต๊อกในครั้งเดียว</p>
 
-            <!-- ตัวอย่างหัวคอลัมน์ + ปุ่มดาวน์โหลด Template -->
             <div class="bg-gray-50 border border-gray-200 rounded-xl p-3.5 mb-4 text-xs">
                 <div class="flex items-center justify-between gap-2 mb-2">
-                    <span class="font-semibold text-gray-700">หัวคอลัมน์ที่รองรับในไฟล์ CSV:</span>
+                    <span class="font-semibold text-gray-700">หัวคอลัมน์ที่รองรับในไฟล์ Excel / CSV:</span>
                     <button type="button" onclick="downloadCsvTemplate()"
                         class="text-emerald-600 hover:text-emerald-700 font-medium flex items-center gap-1 hover:underline">
                         <i class='bx bx-download text-base'></i> ดาวน์โหลดไฟล์ตัวอย่าง
                     </button>
                 </div>
-                <!-- <div class="font-mono text-[11px] bg-white border border-gray-200 rounded-lg p-2 text-gray-600 overflow-x-auto">
-                    sku,branch_id,category,product_name,description,lot,exp_date,qty,price,commission,barcode
-                </div> -->
-                <p class="text-[11px] text-gray-400 mt-1.5">* จำเป็นต้องกรอก <b>รหัสอ้างอิง (SKU)</b> และ <b>ชื่อสินค้า</b> (ถ้าเว้นว่าง <b>รหัสสาขา</b> ระบบจะใช้สาขาเริ่มต้นด้านล่าง)</p>
+                <p class="text-[11px] text-gray-400 mt-1.5">* จำเป็นต้องกรอก <b>รหัสอ้างอิง (SKU)</b> และ
+                    <b>ชื่อสินค้า</b> (สามารถปล่อยว่าง <b>รหัสสาขา</b> ได้)</p>
             </div>
 
             <form id="importCsvForm" class="space-y-4">
                 <div>
-                    <label class="text-xs sm:text-sm text-gray-600 mb-1 block">สาขาเริ่มต้น (กรณีในไฟล์ CSV ไม่ได้ระบุรหัสสาขา)</label>
-                    <select id="csvDefaultBranch"
-                        class="w-full border border-gray-300 rounded-xl p-2.5 outline-none focus:border-primary text-base sm:text-sm bg-white"></select>
-                </div>
-
-                <div>
-                    <label class="text-xs sm:text-sm text-gray-600 mb-1 block">เลือกไฟล์ CSV (.csv) *</label>
-                    <input type="file" id="csvFileInput" accept=".csv,text/csv" required
+                    <label class="text-xs sm:text-sm text-gray-600 mb-1 block">เลือกไฟล์ Excel / CSV (.xlsx, .xls, .csv)
+                        *</label>
+                    <input type="file" id="csvFileInput" accept=".xlsx,.xls,.csv" required
                         class="block w-full text-xs sm:text-sm text-gray-500 border border-gray-300 rounded-xl p-2 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
                 </div>
 
@@ -842,7 +842,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         <div class="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
             <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-2">
                 <div class="min-w-0">
-                    <h3 class="text-base sm:text-lg font-bold text-gray-800 truncate" id="previewModalTitle">ชื่อสินค้า</h3>
+                    <h3 class="text-base sm:text-lg font-bold text-gray-800 truncate" id="previewModalTitle">ชื่อสินค้า
+                    </h3>
                     <p class="text-xs text-gray-400 font-mono" id="previewModalSku"></p>
                 </div>
                 <button type="button" aria-label="ปิดรูปภาพ" onclick="closeImagePreview()"
@@ -933,12 +934,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 <input type="hidden" id="removeImageFlag" value="0">
 
                 <div class="space-y-3.5 sm:space-y-4">
-                    <!-- อัปโหลดรูปภาพสินค้า -->
                     <div>
                         <label class="text-xs sm:text-sm text-gray-600 mb-1.5 block">รูปภาพสินค้า</label>
                         <div class="flex items-center gap-4">
-                            <div class="w-16 h-16 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
-                                <img id="m_image_preview" src="" alt="Preview" class="w-full h-full object-cover hidden">
+                            <div
+                                class="w-16 h-16 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden shrink-0">
+                                <img id="m_image_preview" src="" alt="Preview"
+                                    class="w-full h-full object-cover hidden">
                                 <i id="m_image_placeholder" class='bx bx-image text-2xl text-gray-300'></i>
                             </div>
                             <div class="flex-1 min-w-0">
@@ -982,13 +984,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-                        <div>
+                        <div id="m_branch_wrapper">
                             <label class="text-xs sm:text-sm text-gray-600 mb-1 block">สาขาที่ผูก *</label>
-                            <select id="m_branch"
+                            <select id="m_branch" onchange="onModalBranchChange()"
                                 class="w-full border border-gray-300 rounded-xl p-2.5 outline-none focus:border-primary text-base sm:text-sm"
                                 required></select>
                         </div>
-                        <div>
+                        <div id="m_category_wrapper">
                             <label class="text-xs sm:text-sm text-gray-600 mb-1 block">หมวดหมู่</label>
                             <input type="text" id="m_category"
                                 class="w-full border border-gray-300 rounded-xl p-2.5 outline-none focus:border-primary text-base sm:text-sm">
@@ -1044,8 +1046,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     let currentUserSession = null;
     let allInventory = [];
     let allBranches = [];
-    let branchListArray = [];
-    let currentSelectedBranch = 'all';
     let filteredData = [];
 
     let currentPage = 1;
@@ -1124,7 +1124,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             text: 'คุณต้องเข้าสู่ระบบก่อนใช้งานหน้านี้',
             confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
             confirmButtonColor: '#5B4EFA',
-            allowOutsideClick: false
+            allowOutsideClick: false,
+                allowEscapeKey: false,
+                backdrop: 'rgba(15, 23, 42, 0.75)',
+                customClass: {
+                    container: 'backdrop-blur-md'
+                }
         }).then((result) => {
             if (result.isConfirmed) {
                 window.location.href = "index.php";
@@ -1141,7 +1146,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
             confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
             confirmButtonColor: '#5B4EFA',
-            allowOutsideClick: false
+            allowOutsideClick: false,
+                allowEscapeKey: false,
+                backdrop: 'rgba(15, 23, 42, 0.75)',
+                customClass: {
+                    container: 'backdrop-blur-md'
+                }
         }).then((result) => {
             if (result.isConfirmed) {
                 window.location.href = "index.php";
@@ -1211,67 +1221,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     setInterval(updateClock, 1000);
     updateClock();
 
-    // ---------------- Dropdown สาขา ----------------
-    function toggleBranchDropdown(e) {
-        e.stopPropagation();
-        const btn = document.getElementById('branchDropdownBtn');
-        if (btn && btn.disabled) return;
-        const menu = document.getElementById('branchDropdownMenu');
-        menu.classList.toggle('hidden');
-        if (!menu.classList.contains('hidden')) {
-            document.getElementById('branchSearchInput').focus();
-        }
-    }
-
-    function closeDropdownIfClickedOutside(e) {
-        const menu = document.getElementById('branchDropdownMenu');
-        const btn = document.getElementById('branchDropdownBtn');
-        if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
-            menu.classList.add('hidden');
-        }
-    }
-
-    function selectBranch(branchId, branchName) {
-        currentSelectedBranch = branchId;
-        document.getElementById('selectedBranchText').innerText = (branchId === 'all' || branchId === '') ?
-            'ทั้งหมด (ทุกสาขา)' : branchName;
-        document.getElementById('branchDropdownMenu').classList.add('hidden');
-        document.getElementById('branchSearchInput').value = '';
-
-        renderBranchDropdownList();
-        filterTable();
-    }
-
-    function filterBranches() {
-        const keyword = document.getElementById('branchSearchInput').value.toLowerCase();
-        const listEl = document.getElementById('branchList');
-        listEl.innerHTML = '';
-
-        const filtered = branchListArray.filter(b => b.name.toLowerCase().includes(keyword));
-
-        if (filtered.length === 0) {
-            listEl.innerHTML = `<li class="px-4 py-3 text-sm text-gray-500 text-center">ไม่พบสาขา</li>`;
-            return;
-        }
-
-        filtered.forEach(branch => {
-            const isSelected = branch.id === currentSelectedBranch;
-            const display = branch.name + (branch.status === 'ปิด' ? ' (ปิด)' : '');
-            const safeName = branch.name.replace(/'/g, "\\'");
-
-            listEl.innerHTML += `
-                    <li onclick="selectBranch('${branch.id}', '${safeName}')" class="px-4 py-2.5 text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer flex justify-between items-center transition ${isSelected ? 'bg-indigo-50 text-indigo-700 font-medium' : ''}">
-                        <span class="truncate">${display}</span>
-                        ${isSelected ? "<i class='bx bx-check text-lg shrink-0'></i>" : ""}
-                    </li>
-                `;
-        });
-    }
-
-    function renderBranchDropdownList() {
-        filterBranches();
-    }
-
     document.addEventListener('DOMContentLoaded', () => {
         if (!checkSession()) return;
         setInterval(checkSession, 60000);
@@ -1279,7 +1228,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     });
 
     // ==========================================
-    // ระบบจัดการตาราง และ ข้อมูล
+    // ระบบจัดการตาราง และ รวมยอดสต๊อกตาม SKU
     // ==========================================
     async function loadInventoryData() {
         const overlay = document.getElementById('loadingOverlay');
@@ -1302,41 +1251,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             if (res.success) {
                 allInventory = res.inventory;
                 allBranches = res.branches;
-
-                const branchBtn = document.getElementById('branchDropdownBtn');
-                const branchText = document.getElementById('selectedBranchText');
-                const prevBranch = currentSelectedBranch;
-                branchListArray = [];
-
-                if (allBranches.length > 1) {
-                    branchListArray.push({
-                        id: 'all',
-                        name: 'ทั้งหมด',
-                        status: 'เปิด'
-                    });
-                    if (prevBranch && (prevBranch === 'all' || allBranches.some(b => b.id === prevBranch))) {
-                        currentSelectedBranch = prevBranch;
-                        const found = allBranches.find(b => b.id === prevBranch);
-                        branchText.innerText = prevBranch === 'all' ? 'ทั้งหมด (ทุกสาขา)' : (found ? found.name :
-                            prevBranch);
-                    } else {
-                        currentSelectedBranch = 'all';
-                        branchText.innerText = 'ทั้งหมด (ทุกสาขา)';
-                    }
-                    allBranches.forEach(b => branchListArray.push(b));
-                    branchBtn.disabled = false;
-                } else if (allBranches.length === 1) {
-                    currentSelectedBranch = allBranches[0].id;
-                    branchText.innerText = allBranches[0].name;
-                    branchListArray.push(allBranches[0]);
-                    branchBtn.disabled = false;
-                } else {
-                    currentSelectedBranch = '';
-                    branchText.innerText = 'ไม่มีสาขาที่ใช้งานได้';
-                    branchBtn.disabled = true;
-                }
-
-                renderBranchDropdownList();
                 filterTable();
             } else {
                 showAlert("เกิดข้อผิดพลาดในการโหลดข้อมูล: " + res.message, "ข้อผิดพลาด");
@@ -1351,19 +1265,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
     function filterTable() {
         const searchTerm = document.getElementById('searchInput').value.toLowerCase();
-        const branchFilterId = currentSelectedBranch;
 
-        filteredData = allInventory.filter(item => {
-            const matchBranch = (branchFilterId === 'all' || branchFilterId === '') || item.branchId ===
-                branchFilterId;
-            const matchSearch = item.sku.toLowerCase().includes(searchTerm) ||
+        // 1. กรองตามคำค้นหา
+        const matchedItems = allInventory.filter(item => {
+            return item.sku.toLowerCase().includes(searchTerm) ||
                 item.name.toLowerCase().includes(searchTerm) ||
                 (item.description && item.description.toLowerCase().includes(searchTerm)) ||
                 item.barcode.toLowerCase().includes(searchTerm) ||
                 item.category.toLowerCase().includes(searchTerm);
-            return matchBranch && matchSearch;
         });
 
+        // 2. รวมกลุ่มตาม SKU และคำนวณ SUM ของ qty (stock) ทุกสาขา ให้ขึ้นแค่ 1 แถว
+        const groupedMap = new Map();
+        matchedItems.forEach(item => {
+            const key = item.sku;
+            if (!groupedMap.has(key)) {
+                groupedMap.set(key, {
+                    ...item,
+                    stock: parseFloat(item.stock || 0),
+                    branchCount: 1
+                });
+            } else {
+                const existing = groupedMap.get(key);
+                existing.stock += parseFloat(item.stock || 0);
+                existing.branchCount += 1;
+                if (!existing.image_url && item.image_url) {
+                    existing.image_url = item.image_url;
+                }
+                if (!existing.description && item.description) {
+                    existing.description = item.description;
+                }
+            }
+        });
+
+        filteredData = Array.from(groupedMap.values());
         currentPage = 1;
         renderTableWithPagination();
     }
@@ -1424,45 +1359,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             data.forEach(item => {
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-gray-50 transition-colors duration-150";
-                const stockColor = item.stock <= 20 ? 'text-red-500' : 'text-green-500';
+                const stockColor = item.stock <= 0 ? 'text-red-500' : 'text-green-500';
 
-                const thumbHtml = item.image_url
-                    ? `<img src="${item.image_url}" alt="${item.name}" onclick="openImagePreview(${item.id})" class="w-10 h-10 rounded-lg object-cover border border-gray-200 cursor-pointer hover:opacity-80 transition mx-auto shadow-sm" title="คลิกเพื่อดูรูปขนาดใหญ่">`
-                    : `<div class="w-10 h-10 rounded-lg bg-gray-100 text-gray-300 flex items-center justify-center mx-auto"><i class='bx bx-image text-xl'></i></div>`;
+                const thumbHtml = item.image_url ?
+                    `<img src="${item.image_url}" alt="${item.name}" onclick="openImagePreview(${item.id})" class="w-10 h-10 rounded-lg object-cover border border-gray-200 cursor-pointer hover:opacity-80 transition mx-auto shadow-sm" title="คลิกเพื่อดูรูปขนาดใหญ่">` :
+                    `<div class="w-10 h-10 rounded-lg bg-gray-100 text-gray-300 flex items-center justify-center mx-auto"><i class='bx bx-image text-xl'></i></div>`;
 
-                const descHtml = item.description
-                    ? `<div class="text-[11px] text-gray-400 truncate max-w-[200px] sm:max-w-[260px]" title="${item.description.replace(/"/g, '&quot;')}">${item.description}</div>`
-                    : '';
+                const descHtml = item.description ?
+                    `<div class="text-[11px] text-gray-400 truncate max-w-[200px] sm:max-w-[260px]" title="${item.description.replace(/"/g, '&quot;')}">${item.description}</div>` :
+                    '';
 
                 let commissionTd = '';
                 if (isManageable) {
                     const commVal = parseFloat(item.commission || 0);
-                    commissionTd = `<td class="py-3.5 px-4 sm:px-6 text-right text-green-600 font-medium">฿${commVal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}</td>`;
+                    commissionTd =
+                        `<td class="py-3.5 px-4 sm:px-6 text-right text-green-600 font-medium">฿${commVal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}</td>`;
                 }
 
                 let actionTd = '';
                 if (isManageable) {
+                    const safeSku = item.sku.replace(/'/g, "\\'");
                     actionTd = `
                         <td class="py-3.5 px-4 sm:px-6 text-center whitespace-nowrap">
                             <button onclick="openEditModal(${item.id})" class="text-blue-500 hover:text-blue-700 bg-blue-50 px-2.5 py-1.5 rounded-lg transition shadow-sm mr-1.5" title="แก้ไข">
                                 <i class='bx bx-edit text-lg'></i>
                             </button>
-                            <button onclick="deleteProduct(${item.id}, '${item.sku.replace(/'/g, "\\'")}', '${item.branchId.replace(/'/g, "\\'")}')" class="text-red-500 hover:text-red-700 bg-red-50 px-2.5 py-1.5 rounded-lg transition shadow-sm" title="ลบ">
+                            <button onclick="deleteProduct(${item.id}, '${safeSku}', 'ALL')" class="text-red-500 hover:text-red-700 bg-red-50 px-2.5 py-1.5 rounded-lg transition shadow-sm" title="ลบ">
                                 <i class='bx bx-trash text-lg'></i>
                             </button>
                         </td>`;
                 }
 
+                const encodedSku = encodeURIComponent(item.sku);
+
                 tr.innerHTML = `
                         <td class="py-2.5 px-4 sm:px-6 text-center">${thumbHtml}</td>
-                        <td class="py-3.5 px-4 sm:px-6 text-gray-600 font-mono text-xs">${item.sku}</td>
+                        <td class="py-3.5 px-4 sm:px-6 font-mono text-xs">
+                            <a href="inventory_detail.php?sku=${encodedSku}"
+                               class="text-blue-600 hover:text-blue-800 underline font-semibold transition inline-flex items-center gap-1"
+                               title="คลิกเพื่อดูยอดคงเหลือแยกตามแต่ละสาขา">
+                                ${item.sku}
+                            </a>
+                        </td>
                         <td class="py-3.5 px-4 sm:px-6">
                             <div class="font-medium text-gray-800">${item.name}</div>
                             ${descHtml}
                         </td>
                         <td class="py-3.5 px-4 sm:px-6 text-gray-500">${item.category}</td>
                         <td class="py-3.5 px-4 sm:px-6 text-gray-500">${item.barcode}</td>
-                        <td class="py-3.5 px-4 sm:px-6 text-gray-600">${item.branchName}</td>
                         <td class="py-3.5 px-4 sm:px-6 text-right font-bold ${stockColor}">${item.stock.toLocaleString()}</td>
                         <td class="py-3.5 px-4 sm:px-6 text-right text-gray-600">฿${item.price.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}</td>
                         ${commissionTd}
@@ -1474,17 +1418,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 
     // ==========================================
-    // ระบบนำเข้าสินค้าด้วยไฟล์ CSV
+    // ระบบนำเข้าสินค้าด้วยไฟล์ Excel / CSV
     // ==========================================
     function openImportCsvModal() {
-        const sel = document.getElementById('csvDefaultBranch');
-        sel.innerHTML = '';
-        allBranches.forEach(b => {
-            sel.innerHTML += `<option value="${b.id}">${b.name} (${b.id})</option>`;
-        });
-        if (currentSelectedBranch && currentSelectedBranch !== 'all') {
-            sel.value = currentSelectedBranch;
-        }
         document.getElementById('csvFileInput').value = '';
         const modal = document.getElementById('importCsvModal');
         modal.classList.remove('hidden');
@@ -1500,12 +1436,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     function downloadCsvTemplate() {
         const defaultB = (allBranches[0] && allBranches[0].id) ? allBranches[0].id : 'B-001';
         const csvLines = [
-            'sku,branch_id,category,product_name,description,lot,exp_date,qty,price,commission,barcode',
-            `SKU-001,${defaultB},สกินแคร์,ครีมบำรุงผิวหน้า,ขนาด 50ml สูตรอ่อนโยน,LOT2601,2027-12-31,20,590.00,30.00,SKU-001`,
-            `SKU-002,${defaultB},วิตามิน,วิตามินซี 1000mg,กระปุก 60 เม็ด,LOT2602,2027-06-30,15,350.00,20.00,SKU-002`
+            'sku,รหัสสาขา,หมวดหมู่,ชื่อสินค้า,รายละเอียดสินค้า,lot,วันหมดอายุ,คงเหลือ,ราคาขาย,คอมมิชชั่น,บาร์โค้ด',
+            `901012073301,${defaultB},สกินแคร์,ครีมบำรุงผิวหน้า,ขนาด 50ml สูตรอ่อนโยน,LOT2601,2027-12-31,20,590.00,30.00,901012073301`,
+            `903012070602,${defaultB},วิตามิน,วิตามินซี 1000mg,กระปุก 60 เม็ด,LOT2602,2027-06-30,15,350.00,20.00,903012070602`
         ];
-        // ใส่ BOM (\uFEFF) เพื่อให้เปิดไฟล์ภาษาไทยใน Excel ไม่เพี้ยน
-        const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const blob = new Blob(['\uFEFF' + csvLines.join('\n')], {
+            type: 'text/csv;charset=utf-8;'
+        });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -1520,21 +1457,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         e.preventDefault();
         const fileInput = document.getElementById('csvFileInput');
         if (!fileInput.files || !fileInput.files[0]) {
-            showAlert('กรุณาเลือกไฟล์ CSV ก่อนนำเข้า', 'แจ้งเตือน');
+            showAlert('กรุณาเลือกไฟล์ Excel หรือ CSV ก่อนนำเข้า', 'แจ้งเตือน');
             return;
         }
 
-        const formData = new FormData();
-        formData.append('action', 'importProductsCsv');
-        formData.append('default_branch', document.getElementById('csvDefaultBranch').value);
-        formData.append('csv_file', fileInput.files[0]);
+        const file = fileInput.files[0];
+        const ext = file.name.split('.').pop().toLowerCase();
 
         const overlay = document.getElementById('loadingOverlay');
-        document.getElementById('loadingText').innerText = 'กำลังนำเข้าข้อมูลจากไฟล์ CSV...';
+        document.getElementById('loadingText').innerText = 'กำลังนำเข้าข้อมูลจากไฟล์...';
         overlay.classList.remove('hidden');
         overlay.classList.add('flex');
 
         try {
+            let fileToUpload = file;
+
+            // ถ้าเป็นไฟล์ Excel ให้แปลงเป็น CSV อัตโนมัติ
+            if (ext === 'xlsx' || ext === 'xls') {
+                const buffer = await file.arrayBuffer();
+                const workbook = XLSX.read(buffer, {
+                    type: 'array'
+                });
+                const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                const csvContent = XLSX.utils.sheet_to_csv(worksheet, {
+                    raw: false
+                });
+                const csvBlob = new Blob(['\uFEFF' + csvContent], {
+                    type: 'text/csv;charset=utf-8;'
+                });
+                fileToUpload = new File([csvBlob], file.name.replace(/\.(xlsx|xls)$/i, '.csv'), {
+                    type: 'text/csv'
+                });
+            }
+
+            const formData = new FormData();
+            formData.append('action', 'importProductsCsv');
+            formData.append('default_branch', '');
+            formData.append('csv_file', fileToUpload);
+
             const response = await fetch('inventory.php', {
                 method: 'POST',
                 body: formData
@@ -1637,10 +1597,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         document.getElementById('removeImageFlag').value = '0';
         populateModalBranches();
 
-        const currentFilter = currentSelectedBranch;
-        if (currentFilter && currentFilter !== 'all') {
-            document.getElementById('m_branch').value = currentFilter;
-        }
+        document.getElementById('m_branch_wrapper').classList.remove('hidden');
+        document.getElementById('m_branch').required = true;
+        document.getElementById('m_category_wrapper').classList.remove('sm:col-span-2');
 
         document.getElementById('productModal').classList.remove('hidden');
     }
@@ -1657,7 +1616,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         document.getElementById('m_image').value = '';
         document.getElementById('removeImageFlag').value = '0';
 
+        // นำ dropdown สาขากลับมาแสดงในโหมดแก้ไข
         populateModalBranches();
+        document.getElementById('m_branch_wrapper').classList.remove('hidden');
+        document.getElementById('m_branch').required = true;
+        document.getElementById('m_category_wrapper').classList.remove('sm:col-span-2');
 
         document.getElementById('m_sku').value = item.sku;
         document.getElementById('m_name').value = item.name;
@@ -1690,12 +1653,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         document.getElementById('productModal').classList.remove('hidden');
     }
 
+        function onModalBranchChange() {
+        const mode = document.getElementById('modalMode').value;
+        if (mode !== 'edit') return;
+
+        const sku = document.getElementById('originalSku').value;
+        const selectedBranch = document.getElementById('m_branch').value;
+
+        // 1. หารายการของ SKU นี้ในสาขาที่เลือก
+        const matchedItems = allInventory.filter(i => i.sku === sku && i.branchId === selectedBranch);
+
+        if (matchedItems.length > 0) {
+            // ถ้ามีข้อมูลของสาขานั้นอยู่แล้ว -> แสดงข้อมูลของสาขานั้นๆ (UPDATE)
+            const totalQty = matchedItems.reduce((sum, i) => sum + parseFloat(i.stock || 0), 0);
+            const firstItem = matchedItems[0];
+
+            document.getElementById('recordId').value = firstItem.id;
+            document.getElementById('originalBranchId').value = selectedBranch;
+            document.getElementById('m_stock').value = totalQty;
+            document.getElementById('m_lot').value = firstItem.lot || '';
+            document.getElementById('m_exp').value = firstItem.exp_raw || '';
+            document.getElementById('m_price').value = firstItem.price;
+            document.getElementById('m_commission').value = firstItem.commission ?? 0;
+        } else {
+            // 2. ถ้าสาขานั้นยังไม่มีข้อมูล -> เช็กก่อนว่ามีแถวที่ branch_id ว่างอยู่ไหม
+            const blankBranchItem = allInventory.find(i => i.sku === sku && (!i.branchId || i.branchId.trim() === ''));
+
+            if (blankBranchItem) {
+                // มีแถวที่สาขาเคยว่าง -> ใช้ recordId เดิมเพื่อ UPDATE ใส่สาขาให้แถวนั้นแทนการ INSERT
+                document.getElementById('recordId').value = blankBranchItem.id;
+                document.getElementById('originalBranchId').value = '';
+                document.getElementById('m_stock').value = blankBranchItem.stock;
+                // คงค่า Lot และวันหมดอายุเดิมไว้ถ้ามี
+                if (blankBranchItem.lot) document.getElementById('m_lot').value = blankBranchItem.lot;
+                if (blankBranchItem.exp_raw) document.getElementById('m_exp').value = blankBranchItem.exp_raw;
+            } else {
+                // ไม่มีทั้งสาขาที่เลือก และไม่มีแถวสาขาว่าง -> เตรียม INSERT แถวใหม่ (recordId = 0)
+                document.getElementById('recordId').value = '0';
+                document.getElementById('originalBranchId').value = selectedBranch;
+                document.getElementById('m_stock').value = 0;
+                // ไม่ล้างค่า m_lot และ m_exp เพื่อให้คงค่าเดิมที่มีอยู่
+            }
+        }
+    }
+
+
     function closeModal() {
         document.getElementById('productModal').classList.add('hidden');
     }
 
     document.getElementById('productForm').addEventListener('submit', async function(e) {
         e.preventDefault();
+
+        let mode = document.getElementById('modalMode').value;
+        const recordId = document.getElementById('recordId').value;
+        if (mode === 'edit' && recordId === '0') {
+            mode = 'add';
+        }
 
         const pData = {
             sku: document.getElementById('m_sku').value,
@@ -1714,7 +1728,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
         const formData = new FormData();
         formData.append('action', 'saveProductRecord');
-        formData.append('mode', document.getElementById('modalMode').value);
+        formData.append('mode', mode);
         formData.append('recordId', document.getElementById('recordId').value);
         formData.append('originalSku', document.getElementById('originalSku').value);
         formData.append('originalBranchId', document.getElementById('originalBranchId').value);
@@ -1754,7 +1768,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     });
 
     async function deleteProduct(recordId, sku, branchId) {
-        const isConfirmed = await showConfirm(`ยืนยันการลบสินค้ารหัส:\n${sku} ?\n\nการกระทำนี้ไม่สามารถกู้คืนได้`);
+        const msg = branchId === 'ALL' ?
+            `ยืนยันการลบสินค้ารหัส:\n${sku}\nจากทุกสาขาหรือไม่?\n\nการกระทำนี้ไม่สามารถกู้คืนได้` :
+            `ยืนยันการลบสินค้ารหัส:\n${sku} ?\n\nการกระทำนี้ไม่สามารถกู้คืนได้`;
+        const isConfirmed = await showConfirm(msg);
         if (isConfirmed) {
             const overlay = document.getElementById('loadingOverlay');
             document.getElementById('loadingText').innerText = 'กำลังลบข้อมูล...';

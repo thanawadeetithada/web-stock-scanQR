@@ -250,10 +250,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     <!-- Google Fonts: Prompt -->
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
-    <!-- Boxicons (เปลี่ยนเป็น jsDelivr เพื่อความเร็วและเสถียร) -->
+    <!-- Boxicons -->
     <link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
 
-    <!-- SweetAlert2 สำหรับแจ้งเตือนสวยๆ -->
+    <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     
     <script>
@@ -337,7 +337,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 </head>
 <body class="flex h-screen overflow-hidden text-gray-800 relative" onclick="closeBranchFilterIfClickedOutside(event)">
 
-    <!-- Loading Overlay (บังทั้งหน้าจอรวม Sidebar ระหว่างรอโหลดข้อมูลและไอคอน) -->
+    <!-- Loading Overlay -->
     <div id="loadingOverlay" class="fixed inset-0 bg-white/90 z-[60] flex flex-col items-center justify-center backdrop-blur-sm">
         <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
         <p class="text-gray-600 font-medium" id="loadingText">กำลังโหลดข้อมูลผู้ใช้งาน...</p>
@@ -378,6 +378,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <i class='bx bx-cube-alt text-xl shrink-0'></i>
                         <span class="text-sm font-medium">สต๊อกสินค้า (Inventory)</span>
                     </a>
+                   <div class="space-y-1">
+                        <a href="purchase_order.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                            <i class='bx bx-barcode text-xl shrink-0'></i>
+                            <span class="text-sm font-medium">การจัดการสต๊อก</span>
+                        </a>
+                        <div class="relative ml-5 pl-5 mt-1 space-y-1">
+                            <div class="absolute left-0 top-0 bottom-4 w-px bg-white/20"></div>
+                            <a href="purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
+                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                                <span class="w-1 h-1 rounded-full bg-current shrink-0"></span>
+                                <span>สั่งซื้อสินค้า / วัตถุดิบ</span>
+                            </a>
+                            <a href="create_purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
+                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                                <span class="w-1 h-1 rounded-full bg-current shrink-0"></span>
+                                <span>+ สร้างใบสั่งซื้อ</span>
+                            </a>
+                        </div>
+                    </div>
                     <a href="in-out.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                         <i class='bx bx-history text-xl shrink-0'></i>
                         <span class="text-sm font-medium leading-tight">ประวัติการขายและตัดสต๊อกสินค้า</span>
@@ -455,7 +474,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     <button onclick="filterStatus('approved')" id="btn-filter-approved" class="px-4 py-2 rounded-lg text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 transition">อนุมัติแล้ว</button>
                 </div>
                 <div class="flex flex-col sm:flex-row gap-3 w-full xl:w-auto">
-                    <!-- Searchable Dropdown สาขา (แบบเดียวกับ Dashboard) -->
+                    <!-- Searchable Dropdown สาขา -->
                     <div class="relative w-full sm:w-auto shrink-0">
                         <button type="button" id="branchDropdownBtn" onclick="toggleBranchFilterDropdown(event)" class="w-full sm:w-auto h-11 sm:h-10 bg-white border border-gray-300 text-gray-700 px-3.5 rounded-lg focus:ring-primary focus:border-primary shadow-sm flex justify-between items-center text-sm transition disabled:bg-gray-100 disabled:cursor-not-allowed">
                             <span id="selectedBranchText" class="truncate">กำลังโหลด...</span>
@@ -478,7 +497,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                     <div class="relative w-full sm:w-64 flex items-center">
                       <i class='bx bx-search absolute left-3 text-gray-400 text-lg pointer-events-none'></i>
-                      <input type="text" id="searchInput" onkeyup="searchUser()" class="w-full h-11 sm:h-10 pl-10 pr-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary outline-none text-sm shadow-sm" placeholder="ค้นหาชื่อ หรือ อีเมล...">
+                      <input type="text" id="searchInput" onkeyup="searchUser()" class="w-full h-11 sm:h-10 pl-10 pr-3 border border-gray-300 rounded-lg focus:ring-primary focus:border-primary outline-none text-sm shadow-sm" placeholder="ค้นหาชื่อ, อีเมล หรือ สาขา...">
                     </div>
                     <button onclick="openModal('addModal')" class="h-11 sm:h-10 bg-primary hover:bg-indigo-700 text-white px-4 rounded-lg font-medium shadow-sm transition flex items-center justify-center gap-2 whitespace-nowrap text-sm">
                         <i class='bx bx-user-plus text-lg'></i> เพิ่มผู้ใช้งาน
@@ -495,7 +514,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                 <th class="py-4 px-6 font-medium">ชื่อ-นามสกุล</th>
                                 <th class="py-4 px-6 font-medium">ข้อมูลล็อกอิน</th>
                                 <th class="py-4 px-6 font-medium">สาขา</th>
-                                <th class="py-4 px-6 font-medium">วันที่สมัคร</th>
                                 <th class="py-4 px-6 font-medium">สิทธิ์ (Role)</th>
                                 <th class="py-4 px-6 font-medium text-center">สถานะ</th>
                                 <th class="py-4 px-6 font-medium text-center">จัดการ</th>
@@ -704,6 +722,56 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         let currentPage = 1;
         const rowsPerPage = 10;
 
+        // ฟังก์ชันช่วยแปลงรหัสสาขาเป็นข้อมูลสาขา (ชื่อ, สถานะ)
+        function getBranchInfo(code) {
+            const trimmedCode = code.trim();
+            const found = branchesData.find(br => br.code === trimmedCode);
+            return {
+                code: trimmedCode,
+                name: found ? found.name : trimmedCode,
+                isClosed: found ? (String(found.status).trim() === 'ปิด') : false
+            };
+        }
+
+        // ฟังก์ชันป้องกัน XSS เบื้องต้นเวลาแทรกข้อความใน HTML
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // ฟังก์ชันแสดง Popup ดูรายชื่อสาขาทั้งหมดของพนักงาน (กรณีมีหลายสาขา)
+        function showAllBranchesModal(username) {
+            const user = usersData.find(u => u.username === username);
+            if (!user || !user.branches) return;
+
+            const codes = user.branches.split(',').map(b => b.trim()).filter(Boolean);
+            const badgesHtml = codes.map(code => {
+                const info = getBranchInfo(code);
+                const badgeClass = info.isClosed
+                    ? 'bg-red-50 text-red-600 border-red-200'
+                    : 'bg-indigo-50 text-indigo-700 border-indigo-100';
+                const closedText = info.isClosed ? ' (ปิด)' : '';
+                return `<span class="inline-flex items-center border px-2.5 py-1 rounded-lg text-xs font-medium ${badgeClass}">${escapeHtml(info.name)}${closedText}</span>`;
+            }).join('');
+
+            Swal.fire({
+                title: `<span class="text-lg font-semibold text-gray-800">สาขาของ ${escapeHtml(user.name)}</span>`,
+                html: `
+                    <div class="text-xs text-gray-500 mb-3">สังกัดทั้งหมด ${codes.length} สาขา</div>
+                    <div class="flex flex-wrap gap-1.5 justify-center max-h-72 overflow-y-auto p-2 bg-gray-50 rounded-xl border border-gray-100">
+                        ${badgesHtml}
+                    </div>
+                `,
+                confirmButtonText: 'ปิด',
+                confirmButtonColor: '#5B4EFA',
+                width: '520px'
+            });
+        }
+
         // ฟังก์ชันส่ง Request ไปยัง manageuser.php เอง
         async function postToSelf(action, params = {}) {
             const formData = new URLSearchParams();
@@ -732,7 +800,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 title: 'กรุณาเข้าสู่ระบบ',
                 text: 'คุณต้องเข้าสู่ระบบก่อนใช้งานหน้านี้',
                 confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
-                allowOutsideClick: false
+                allowEscapeKey: false,
+                backdrop: 'rgba(15, 23, 42, 0.75)',
+                customClass: {
+                    container: 'backdrop-blur-md'
+                }
             }).then((result) => {
                 if (result.isConfirmed) { window.location.href = "index.php"; }
             });
@@ -746,7 +818,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 title: 'เซสชั่นหมดอายุ',
                 text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
                 confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
-                allowOutsideClick: false
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                backdrop: 'rgba(15, 23, 42, 0.75)',
+                customClass: {
+                    container: 'backdrop-blur-md'
+                }
             }).then((result) => {
                 if (result.isConfirmed) { window.location.href = "index.php"; }
             });
@@ -779,7 +856,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     title: 'ปฏิเสธการเข้าถึง',
                     text: 'คุณไม่มีสิทธิ์เข้าถึงหน้านี้ (เฉพาะผู้ดูแลระบบ)',
                     confirmButtonText: 'กลับไปหน้าหลัก',
-                    allowOutsideClick: false
+                    confirmButtonColor: '#5B4EFA',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    backdrop: 'rgba(15, 23, 42, 0.75)',
+                    customClass: {
+                        container: 'backdrop-blur-md'
+                    }
                 }).then((result) => {
                     if (result.isConfirmed) { window.location.href = "POS.php"; }
                 });
@@ -829,7 +912,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             }
         }
 
-        // ---------------- Searchable Dropdown สาขา (แบบเดียวกับ Dashboard) ----------------
+        // ---------------- Searchable Dropdown สาขา ----------------
         function toggleBranchFilterDropdown(e) {
             e.stopPropagation();
             const btn = document.getElementById('branchDropdownBtn');
@@ -880,7 +963,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                 listEl.innerHTML += `
                     <li onclick="selectBranchFilter('${branch.code}', '${safeName}')" class="px-4 py-2.5 text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer flex justify-between items-center transition ${isSelected ? 'bg-indigo-50 text-indigo-700 font-medium' : ''}">
-                        <span class="truncate">${display}</span>
+                        <span class="truncate">${escapeHtml(display)}</span>
                         ${isSelected ? "<i class='bx bx-check text-lg shrink-0'></i>" : ""}
                     </li>
                 `;
@@ -944,7 +1027,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             if (checkboxes.length === 0) {
                 textSpan.innerText = 'เลือกสาขา';
                 textSpan.classList.add('text-gray-500');
-                textSpan.classList.remove('text-gray-800');
+                textSpan.classList.remove('text-gray-800', 'font-medium');
             } else {
                 textSpan.innerText = `${checkboxes.length} Selected`;
                 textSpan.classList.remove('text-gray-500');
@@ -973,9 +1056,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 
                 html += `
                     <li class="${liClass}">
-                        <input type="checkbox" id="${inputId}" value="${b.code}" onchange="updateDropdownText('${containerId}', '${textId}')" class="w-4 h-4 text-primary bg-gray-100 border-gray-300 rounded focus:ring-primary focus:ring-2" ${disabledAttr}>
+                        <input type="checkbox" id="${inputId}" value="${escapeHtml(b.code)}" onchange="updateDropdownText('${containerId}', '${textId}')" class="w-4 h-4 text-primary bg-gray-100 border-gray-300 rounded focus:ring-primary focus:ring-2" ${disabledAttr}>
                         <label for="${inputId}" class="flex-1 flex items-center w-full">
-                            ${b.name} <span class="text-gray-400 text-xs ml-1">(${b.code})</span>
+                            ${escapeHtml(b.name)} <span class="text-gray-400 text-xs ml-1">(${escapeHtml(b.code)})</span>
                             ${statusBadge}
                         </label>
                     </li>
@@ -1023,7 +1106,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             } catch (err) {
                 showToast('เกิดข้อผิดพลาดในการโหลดข้อมูล: ' + err.message, true);
             } finally {
-                // รอให้ฟอนต์และไอคอน Boxicons โหลดเสร็จก่อนปิดหน้า Loading
                 await document.fonts.ready;
                 setLoading(false);
             }
@@ -1034,12 +1116,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             filteredUsers = usersData.filter(user => {
                 const matchStatus = currentFilter === 'all' || user.status === currentFilter;
-                const userBranchArr = user.branches ? user.branches.split(',').map(b => b.trim()) : [];
+                const userBranchArr = user.branches ? user.branches.split(',').map(b => b.trim()).filter(Boolean) : [];
                 const matchBranch = currentSelectedBranchFilter === '' || userBranchArr.includes(currentSelectedBranchFilter);
+                
+                // รองรับการค้นหาจากชื่อสาขาด้วย
+                const userBranchNames = userBranchArr.map(code => getBranchInfo(code).name.toLowerCase());
+                const matchBranchSearch = userBranchNames.some(name => name.includes(searchTerm)) ||
+                                          (user.branches && user.branches.toLowerCase().includes(searchTerm));
+
                 const matchSearch = (user.name && user.name.toLowerCase().includes(searchTerm)) || 
                                     (user.username && user.username.toLowerCase().includes(searchTerm)) || 
                                     (user.email && user.email.toLowerCase().includes(searchTerm)) ||
-                                    (user.branches && user.branches.toLowerCase().includes(searchTerm));
+                                    matchBranchSearch;
                 return matchStatus && matchBranch && matchSearch;
             });
 
@@ -1111,7 +1199,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             <button onclick="openEdit('${user.username}')" class="w-8 h-8 rounded-lg text-gray-500 hover:bg-gray-100 transition flex items-center justify-center" title="แก้ไข">
                                 <i class='bx bx-edit text-lg'></i>
                             </button>
-                            <button onclick="openDelete('${user.username}', '${user.name}')" class="w-8 h-8 rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-500 transition flex items-center justify-center" title="ลบ">
+                            <button onclick="openDelete('${user.username}', '${escapeHtml(user.name)}')" class="w-8 h-8 rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-500 transition flex items-center justify-center" title="ลบ">
                                 <i class='bx bx-trash text-lg'></i>
                             </button>
                         `;
@@ -1131,7 +1219,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             <button onclick="openEdit('${user.username}')" class="w-8 h-8 rounded-lg text-gray-500 hover:bg-gray-100 transition flex items-center justify-center" title="แก้ไข">
                                 <i class='bx bx-edit text-lg'></i>
                             </button>
-                            <button onclick="openDelete('${user.username}', '${user.name}')" class="w-8 h-8 rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-500 transition flex items-center justify-center" title="ลบ">
+                            <button onclick="openDelete('${user.username}', '${escapeHtml(user.name)}')" class="w-8 h-8 rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-500 transition flex items-center justify-center" title="ลบ">
                                 <i class='bx bx-trash text-lg'></i>
                             </button>
                         `;
@@ -1139,15 +1227,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                     const firstChar = user.name ? user.name.charAt(0).toUpperCase() : '?';
                     
-                    let branchHTML = '-';
+                    // แสดงชื่อสาขาแบบคลีนๆ: โชว์สูงสุด 2 สาขาแรก ที่เหลือยุบเป็นปุ่ม +N สาขา
+                    let branchHTML = '<span class="text-gray-400">-</span>';
                     if (user.branches) {
-                        branchHTML = user.branches.split(',').map(b => {
-                            const branchInfo = branchesData.find(br => br.code === b.trim());
-                            let isClosed = branchInfo && (branchInfo.status ? String(branchInfo.status).trim() === 'ปิด' : false);
-                            let badgeClass = isClosed ? 'bg-red-50 text-red-600 border-red-200' : 'bg-indigo-50 text-indigo-600 border-indigo-100';
-                            let closedText = isClosed ? ' (ปิด)' : '';
-                            return `<span class="inline-block border px-2 py-0.5 rounded text-xs mr-1 mb-1 shadow-sm ${badgeClass}">${b.trim()}${closedText}</span>`;
-                        }).join('');
+                        const codes = user.branches.split(',').map(b => b.trim()).filter(Boolean);
+                        if (codes.length > 0) {
+                            const maxVisible = 2;
+                            const visibleCodes = codes.slice(0, maxVisible);
+                            const remainingCount = codes.length - maxVisible;
+
+                            const badges = visibleCodes.map(code => {
+                                const info = getBranchInfo(code);
+                                const badgeClass = info.isClosed
+                                    ? 'bg-red-50 text-red-600 border-red-200'
+                                    : 'bg-indigo-50 text-indigo-600 border-indigo-100';
+                                const closedText = info.isClosed ? ' (ปิด)' : '';
+                                return `<span class="inline-block border px-2 py-0.5 rounded-md text-xs shadow-sm truncate max-w-[140px] ${badgeClass}" title="${escapeHtml(info.name + closedText)}">${escapeHtml(info.name)}${closedText}</span>`;
+                            }).join('');
+
+                            const moreBtn = remainingCount > 0
+                                ? `<button type="button" onclick="showAllBranchesModal('${escapeHtml(user.username)}')" class="inline-flex items-center border border-gray-200 bg-gray-100 hover:bg-primary hover:text-white hover:border-primary text-gray-600 px-2 py-0.5 rounded-md text-xs font-medium transition cursor-pointer shadow-sm" title="คลิกเพื่อดูทั้ง ${codes.length} สาขา">+${remainingCount} สาขา</button>`
+                                : '';
+
+                            branchHTML = `<div class="flex flex-wrap items-center gap-1 max-w-[260px]">${badges}${moreBtn}</div>`;
+                        }
                     }
 
                     const tr = document.createElement('tr');
@@ -1155,23 +1258,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     tr.innerHTML = `
                         <td class="py-4 px-6">
                             <div class="flex items-center gap-3">
-                                <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm">${firstChar}</div>
+                                <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm shrink-0">${escapeHtml(firstChar)}</div>
                                 <div>
-                                    <div class="font-medium text-gray-800">${user.name}</div>
-                                    <div class="text-xs text-gray-400 font-mono">${user.id}</div>
+                                    <div class="font-medium text-gray-800">${escapeHtml(user.name)}</div>
+                                    <div class="text-xs text-gray-400 font-mono">${escapeHtml(user.id)}</div>
                                 </div>
                             </div>
                         </td>
                         <td class="py-4 px-6">
-                            <div class="text-gray-800 text-sm flex items-center gap-1.5"><i class='bx bx-user text-gray-400'></i>${user.username}</div>
-                            <div class="text-gray-500 text-xs mt-1 flex items-center gap-1.5"><i class='bx bx-envelope text-gray-400'></i>${user.email}</div>
+                            <div class="text-gray-800 text-sm flex items-center gap-1.5"><i class='bx bx-user text-gray-400'></i>${escapeHtml(user.username)}</div>
+                            <div class="text-gray-500 text-xs mt-1 flex items-center gap-1.5"><i class='bx bx-envelope text-gray-400'></i>${escapeHtml(user.email)}</div>
                         </td>
                         <td class="py-4 px-6">
-                            <div class="flex flex-wrap max-w-[200px] gap-1">
-                                ${branchHTML}
-                            </div>
+                            ${branchHTML}
                         </td>
-                        <td class="py-4 px-6 text-gray-600 text-sm">${user.date}</td>
                         <td class="py-4 px-6">${roleBadge}</td>
                         <td class="py-4 px-6 text-center">${statusBadge}</td>
                         <td class="py-4 px-6 text-center">
@@ -1244,7 +1344,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         function showToast(msg, isError = false) {
             const toast = document.getElementById('toast');
             toast.className = `fixed top-4 right-4 z-[70] transform transition-all duration-300 translate-y-[0] opacity-100 ${isError ? 'bg-red-500' : 'bg-green-500'} text-white px-6 py-3 rounded-xl shadow-lg flex items-center gap-3`;
-            toast.innerHTML = `<i class='bx ${isError ? 'bx-error-circle' : 'bx-check-circle'} text-xl'></i> <span class="font-medium text-sm">${msg}</span>`;
+            toast.innerHTML = `<i class='bx ${isError ? 'bx-error-circle' : 'bx-check-circle'} text-xl'></i> <span class="font-medium text-sm">${escapeHtml(msg)}</span>`;
             
             setTimeout(() => {
                 toast.classList.remove('translate-y-[0]', 'opacity-100');
