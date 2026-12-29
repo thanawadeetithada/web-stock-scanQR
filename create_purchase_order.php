@@ -187,6 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 ?>
 <!DOCTYPE html>
 <html lang="th">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -199,28 +200,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
     <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: { sans: ['"Segoe UI"', 'system-ui', '-apple-system', 'sans-serif'] },
-                    colors: { sidebar: '#1E1B3A', primary: '#5B4EFA', bglight: '#F4F6F9' }
+    tailwind.config = {
+        theme: {
+            extend: {
+                fontFamily: {
+                    sans: ['"Segoe UI"', 'system-ui', '-apple-system', 'sans-serif']
+                },
+                colors: {
+                    sidebar: '#1E1B3A',
+                    primary: '#5B4EFA',
+                    bglight: '#F4F6F9'
                 }
             }
         }
+    }
     </script>
     <style>
-        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background-color: #F4F6F9; }
-        .content-area::-webkit-scrollbar { width: 6px; height: 6px; }
-        .content-area::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
+    body {
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        background-color: #F4F6F9;
+    }
+
+    .content-area::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+
+    .content-area::-webkit-scrollbar-thumb {
+        background-color: #cbd5e1;
+        border-radius: 4px;
+    }
     </style>
 </head>
+
 <body class="flex h-[100dvh] overflow-hidden text-gray-800 relative">
 
     <!-- Loading Overlay -->
-    <div id="loadingOverlay" class="fixed inset-0 bg-white/90 z-[70] flex flex-col items-center justify-center p-4 backdrop-blur-sm">
-        <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+    <div id="loadingOverlay"
+        class="fixed inset-0 bg-white/90 z-[70] flex flex-col items-center justify-center p-4 backdrop-blur-sm">
+        <svg class="animate-spin h-10 w-10 text-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none"
+            viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            <path class="opacity-75" fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+            </path>
         </svg>
         <p class="text-gray-600 text-sm font-medium">กำลังโหลดข้อมูล...</p>
     </div>
@@ -228,7 +251,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     <div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden" onclick="toggleSidebar()"></div>
 
     <!-- ================= Sidebar ================= -->
-    <aside id="sidebar" class="fixed lg:relative inset-y-0 left-0 w-64 sm:w-72 lg:w-64 bg-sidebar text-white flex flex-col justify-between z-50 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shrink-0 overflow-y-auto">
+    <aside id="sidebar"
+        class="fixed lg:relative inset-y-0 left-0 w-64 sm:w-72 lg:w-64 bg-sidebar text-white flex flex-col justify-between z-50 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shrink-0 overflow-y-auto">
         <div>
             <div class="px-5 sm:px-6 py-5 sm:py-6 flex items-center justify-between">
                 <div class="flex items-center gap-3">
@@ -240,7 +264,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <p class="text-[11px] text-gray-400">ระบบขายและจัดการสต๊อก</p>
                     </div>
                 </div>
-                <button aria-label="ปิดเมนู" class="lg:hidden text-gray-400 hover:text-white p-1" onclick="toggleSidebar()">
+                <button aria-label="ปิดเมนู" class="lg:hidden text-gray-400 hover:text-white p-1"
+                    onclick="toggleSidebar()">
                     <i class='bx bx-x text-3xl'></i>
                 </button>
             </div>
@@ -248,57 +273,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             <div class="px-3 sm:px-4 mt-2">
                 <p class="text-xs text-gray-500 mb-2 px-3">เมนูหลัก</p>
                 <nav class="space-y-1">
-                    <a href="POS.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                    <a href="POS.php"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                         <i class='bx bx-spreadsheet text-xl shrink-0'></i>
                         <span class="text-sm font-medium">จุดบริการขาย (POS)</span>
                     </a>
-                    <a href="dashboard.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                    <a href="dashboard.php"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                         <i class='bx bx-pie-chart-alt-2 text-xl shrink-0'></i>
                         <span class="text-sm font-medium">Dashboard</span>
                     </a>
-                    <a href="inventory.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                    <a href="inventory.php"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                         <i class='bx bx-cube-alt text-xl shrink-0'></i>
                         <span class="text-sm font-medium">สต๊อกสินค้า (Inventory)</span>
                     </a>
                     <div id="adminStockMenu" class="hidden space-y-1">
-                        <a href="purchase_order.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-primary text-white shadow-lg transition">
+                        <a href="purchase_order.php"
+                            class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-primary text-white shadow-lg transition">
                             <i class='bx bx-barcode text-xl shrink-0'></i>
                             <span class="text-sm font-medium">การจัดการสต๊อก</span>
                         </a>
                         <div class="relative ml-5 pl-5 mt-1 space-y-1">
                             <div class="absolute left-0 top-0 bottom-4 w-px bg-white/20"></div>
-                            <a href="purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
-                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                            <a href="purchase_order.php"
+                                class="relative flex items-center gap-2 py-1.5 text-sm text-gray-400 hover:text-white transition">
+                                <span
+                                    class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
                                 <span class="w-1 h-1 rounded-full bg-current shrink-0"></span>
                                 <span>สั่งซื้อสินค้า / วัตถุดิบ</span>
                             </a>
-                            <a href="create_purchase_order.php" class="relative flex items-center gap-2 py-1.5 text-sm text-white font-medium transition">
-                                <span class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
+                            <a href="create_purchase_order.php"
+                                class="relative flex items-center gap-2 py-1.5 text-sm text-white font-medium transition">
+                                <span
+                                    class="absolute -left-5 top-0 w-4 h-1/2 border-l border-b border-white/20 rounded-bl-lg"></span>
                                 <span class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
                                 <span>+ สร้างใบสั่งซื้อ</span>
                             </a>
                         </div>
                     </div>
-                    <a href="in-out.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                    <a href="in-out.php"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                         <i class='bx bx-history text-xl shrink-0'></i>
                         <span class="text-sm font-medium leading-tight">ประวัติการขายและตัดสต๊อกสินค้า</span>
                     </a>
-                    <a href="timein.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                    <a href="timein.php"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                         <i class='bx bx-time-five text-xl shrink-0'></i>
                         <span class="text-sm font-medium">บันทึกเข้ากะทำงาน</span>
                     </a>
-                    
+
                     <div id="adminSidebarMenu" class="hidden flex-col space-y-1">
-                        <p class="text-xs text-gray-500 mb-2 px-3 mt-4 pt-3 border-t border-white/10">สำหรับผู้ดูแลระบบ</p>
-                        <a href="managetime.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <p class="text-xs text-gray-500 mb-2 px-3 mt-4 pt-3 border-t border-white/10">สำหรับผู้ดูแลระบบ
+                        </p>
+                        <a href="managetime.php"
+                            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                             <i class='bx bx-calendar-check text-xl shrink-0'></i>
                             <span class="text-sm font-medium">จัดการเข้าออกงาน (Admin)</span>
                         </a>
-                        <a href="managebranch.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <a href="managebranch.php"
+                            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                             <i class='bx bx-store-alt text-xl shrink-0'></i>
                             <span class="text-sm font-medium">จัดการสาขา (Admin)</span>
                         </a>
-                        <a href="manageuser.php" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
+                        <a href="manageuser.php"
+                            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-white/10 transition">
                             <i class='bx bx-group text-xl shrink-0'></i>
                             <span class="text-sm font-medium">จัดการผู้ใช้งาน (Admin)</span>
                         </a>
@@ -317,7 +356,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     <p class="text-xs text-gray-400 truncate" id="staffRoleDisplay">...</p>
                 </div>
             </div>
-            <button onclick="logout()" title="ออกจากระบบ" class="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition cursor-pointer shrink-0">
+            <button onclick="logout()" title="ออกจากระบบ"
+                class="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/10 transition cursor-pointer shrink-0">
                 <i class='bx bx-log-out text-xl'></i>
             </button>
         </div>
@@ -325,7 +365,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
     <!-- ================= Main Content ================= -->
     <main class="flex-1 flex flex-col h-[100dvh] w-full min-w-0 relative">
-         <header
+        <header
             class="bg-white px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex items-center justify-between border-b border-gray-100 shadow-sm z-20 shrink-0 gap-2">
             <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <button aria-label="เปิดเมนู"
@@ -351,49 +391,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-gray-600 mb-1.5">หมายเลขใบสั่งซื้อ</label>
-                        <input type="text" id="poNumberInput" readonly class="w-full bg-gray-100 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm font-mono font-semibold text-gray-700">
+                        <input type="text" id="poNumberInput" readonly
+                            class="w-full bg-gray-100 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm font-mono font-semibold text-gray-700">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-gray-600 mb-1.5">ร้านค้าเป้าหมาย</label>
-                        <select id="poBranchSelect" class="w-full bg-white border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-primary"></select>
+                        <select id="poBranchSelect"
+                            class="w-full bg-white border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-primary"></select>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-gray-600 mb-1.5">วันที่</label>
-                        <input type="date" id="poDateInput" readonly class="w-full bg-gray-100 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm text-gray-700">
+                        <input type="date" id="poDateInput" readonly
+                            class="w-full bg-gray-100 border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm text-gray-700">
                     </div>
                 </div>
 
-                <!-- ค้นหาสินค้า Auto Suggestion -->
-                <div class="relative">
-                    <label class="block text-sm font-semibold text-gray-800 mb-1.5">รายการสินค้า</label>
+                <!-- รายการสินค้าและตาราง -->
+                <div class="space-y-3">
+                    <label class="block text-sm font-semibold text-gray-800">รายการสินค้า</label>
+
+                    <!-- ตารางรายการสินค้าที่เลือก -->
+                    <div class="border border-gray-200 rounded-xl overflow-x-auto">
+                        <table class="w-full text-left text-sm whitespace-nowrap">
+                            <thead class="bg-gray-50 text-xs text-gray-600 border-b border-gray-200">
+                                <tr>
+                                    <th class="py-3 px-3 text-center w-14">ลำดับ</th>
+                                    <th class="py-3 px-3">รหัสสินค้า / SKU</th>
+                                    <th class="py-3 px-3">ชื่อสินค้า</th>
+                                    <th class="py-3 px-3 text-center w-28">จำนวนสั่งซื้อ</th>
+                                    <th class="py-3 px-3 text-right w-32">ราคาต่อหน่วย (บาท)</th>
+                                    <th class="py-3 px-3 text-right w-32">ราคารวม (บาท)</th>
+                                    <th class="py-3 px-3 text-center w-14">ลบ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="poItemsTbody" class="divide-y divide-gray-100">
+                                <tr>
+                                    <td colspan="7" class="py-8 text-center text-gray-400">ยังไม่มีรายการสินค้า
+                                        กรุณาค้นหาและเลือกสินค้าด้านล่าง</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- ค้นหาสินค้า Auto Suggestion (ด้านล่างต่อจากรายการที่คีย์ล่าสุด) -->
                     <div class="relative">
-                        <i class='bx bx-search absolute left-3.5 top-3 text-gray-400 text-lg'></i>
-                        <input type="text" id="productSearchInput" autocomplete="off" oninput="searchProducts(this.value)" placeholder="พิมพ์รหัสสินค้า 5 หลัก เช่น 01285 หรือชื่อสินค้า..." class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                        <div class="relative">
+                            <i
+                                class='bx bx-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-lg pointer-events-none'></i>
+                            <input type="text" id="productSearchInput" autocomplete="off"
+                                oninput="searchProducts(this.value)" onkeydown="handleSearchEnter(event)"
+                                placeholder="พิมพ์รหัสสินค้า 5 หลัก เช่น 01285 หรือชื่อสินค้า..."
+                                class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                        </div>
+                        <ul id="productSuggestionList"
+                            class="hidden absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-xl max-h-60 overflow-y-auto z-30 divide-y divide-gray-100">
+                        </ul>
                     </div>
-                    <ul id="productSuggestionList" class="hidden absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-xl max-h-60 overflow-y-auto z-30 divide-y divide-gray-100"></ul>
                 </div>
 
-                <!-- ตารางรายการสินค้าที่เลือก -->
-                <div class="border border-gray-200 rounded-xl overflow-x-auto">
-                    <table class="w-full text-left text-sm whitespace-nowrap">
-                        <thead class="bg-gray-50 text-xs text-gray-600 border-b border-gray-200">
-                            <tr>
-                                <th class="py-3 px-3 text-center w-14">ลำดับ</th>
-                                <th class="py-3 px-3">รหัสสินค้า / SKU</th>
-                                <th class="py-3 px-3">ชื่อสินค้า</th>
-                                <th class="py-3 px-3 text-center w-28">จำนวนสั่งซื้อ</th>
-                                <th class="py-3 px-3 text-right w-32">ราคาต่อหน่วย (บาท)</th>
-                                <th class="py-3 px-3 text-right w-32">ราคารวม (บาท)</th>
-                                <th class="py-3 px-3 text-center w-14">ลบ</th>
-                            </tr>
-                        </thead>
-                        <tbody id="poItemsTbody" class="divide-y divide-gray-100">
-                            <tr><td colspan="7" class="py-8 text-center text-gray-400">ยังไม่มีรายการสินค้า กรุณาค้นหาและเลือกสินค้าด้านบน</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                 <div
+                <div
                     class="flex flex-col sm:flex-row justify-between items-end sm:items-start gap-4 pt-3 border-t border-gray-100">
                     <div class="text-sm text-gray-600">
                         จำนวนสินค้ารวม: <span id="poSummaryQty" class="font-bold text-gray-900 text-base ml-1">0</span>
@@ -418,17 +474,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     </main>
 
     <!-- ================= Modal Preview & Download PDF หลังบันทึก ================= -->
-    <div id="pdfPreviewModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-3 sm:p-4 z-50 backdrop-blur-sm">
+    <div id="pdfPreviewModal"
+        class="fixed inset-0 bg-black/60 hidden items-center justify-center p-3 sm:p-4 z-50 backdrop-blur-sm">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden">
             <div class="px-5 py-3.5 bg-sidebar text-white flex justify-between items-center">
                 <h3 class="font-semibold text-sm sm:text-base flex items-center gap-2">
                     <i class='bx bxs-file-pdf text-xl text-red-400'></i> บันทึกสำเร็จ — Preview เอกสาร Purchase Order
                 </h3>
-                <button onclick="goToHistory()" class="text-white/80 hover:text-white text-2xl"><i class='bx bx-x'></i></button>
+                <button onclick="goToHistory()" class="text-white/80 hover:text-white text-2xl"><i
+                        class='bx bx-x'></i></button>
             </div>
 
             <div class="p-4 sm:p-6 overflow-y-auto flex-1 bg-gray-100">
-                <div id="pdfDocumentArea" class="bg-white p-8 shadow-sm mx-auto text-gray-900" style="max-width: 794px;">
+                <div id="pdfDocumentArea" class="bg-white p-8 shadow-sm mx-auto text-gray-900"
+                    style="max-width: 794px;">
                     <div class="flex justify-between items-start mb-8">
                         <div>
                             <h1 class="text-2xl font-bold text-gray-900">ออเดอร์สั่งซื้อ</h1>
@@ -438,7 +497,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             <div class="flex justify-between gap-4">
                                 <div>
                                     <div class="font-semibold">หมายเลขใบสั่งซื้อ:</div>
-                                    <div class="text-[10px] italic text-gray-500">กรุณาใส่หมายเลขนี้ลงในเอกสารทั้งหมด</div>
+                                    <div class="text-[10px] italic text-gray-500">กรุณาใส่หมายเลขนี้ลงในเอกสารทั้งหมด
+                                    </div>
                                 </div>
                                 <div class="font-mono font-bold text-sm" id="pdfPoNumber">PO0001</div>
                             </div>
@@ -467,8 +527,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             </div>
 
             <div class="px-5 py-4 border-t bg-gray-50 flex justify-end gap-3">
-                <button onclick="goToHistory()" class="px-5 py-2.5 border border-gray-300 bg-white rounded-xl text-sm text-gray-700 hover:bg-gray-100">ไปหน้าประวัติ PO</button>
-                <button onclick="downloadPdf()" class="px-6 py-2.5 bg-primary hover:bg-indigo-700 text-white rounded-xl text-sm font-medium flex items-center gap-2 shadow-sm">
+                <button onclick="goToHistory()"
+                    class="px-5 py-2.5 border border-gray-300 bg-white rounded-xl text-sm text-gray-700 hover:bg-gray-100">ไปหน้าประวัติ
+                    PO</button>
+                <button onclick="downloadPdf()"
+                    class="px-6 py-2.5 bg-primary hover:bg-indigo-700 text-white rounded-xl text-sm font-medium flex items-center gap-2 shadow-sm">
                     <i class='bx bx-download text-lg'></i> ดาวน์โหลด PDF (<span id="pdfFileNameBtn">PO.pdf</span>)
                 </button>
             </div>
@@ -476,278 +539,353 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     </div>
 
     <script>
-        let currentUserSession = null;
-        let currentPoItems = [];
-        let currentPdfPoNumber = 'PO0001';
-        let searchTimeout = null;
+    let currentUserSession = null;
+    let currentPoItems = [];
+    let currentPdfPoNumber = 'PO0001';
+    let searchTimeout = null;
 
-        async function postApi(action, params = {}) {
-            const fd = new URLSearchParams();
-            fd.append('action', action);
-            for (const k in params) fd.append(k, typeof params[k] === 'object' ? JSON.stringify(params[k]) : params[k]);
-            const res = await fetch('create_purchase_order.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: fd
-            });
-            return await res.json();
-        }
-
-        function showLoading(show) {
-            const el = document.getElementById('loadingOverlay');
-            el.classList.toggle('hidden', !show);
-            el.classList.toggle('flex', show);
-        }
-
-        function toggleSidebar() {
-            document.getElementById('sidebar').classList.toggle('-translate-x-full');
-            document.getElementById('sidebarOverlay').classList.toggle('hidden');
-        }
-
-        function logout() {
-            localStorage.removeItem('clinicSession');
-            window.location.href = 'index.php';
-        }
-
-        function showLoginRequiredAlert() {
-            showLoading(false);
-            Swal.fire({
-                icon: 'warning',
-                title: 'กรุณาเข้าสู่ระบบ',
-                text: 'คุณต้องเข้าสู่ระบบก่อนใช้งานหน้านี้',
-                confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
-                confirmButtonColor: '#5B4EFA',
-                heightAuto: false,
-                allowOutsideClick: false,
-                allowEscapeKey: false,
-                backdrop: 'rgba(15, 23, 42, 0.75)',
-                customClass: {
-                    container: 'backdrop-blur-md'
-                }
-            }).then((result) => {
-                if (result.isConfirmed) { window.location.href = 'index.php'; }
-            });
-        }
-
-        function showSessionExpiredAlert() {
-            showLoading(false);
-            Swal.fire({
-                icon: 'info',
-                title: 'เซสชั่นหมดอายุ',
-                text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
-                confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
-                confirmButtonColor: '#5B4EFA',
-                heightAuto: false,
-                allowOutsideClick: false,
-                allowEscapeKey: false,
-                backdrop: 'rgba(15, 23, 42, 0.75)',
-                customClass: {
-                    container: 'backdrop-blur-md'
-                }
-            }).then((result) => {
-                if (result.isConfirmed) { window.location.href = 'index.php'; }
-            });
-        }
-
-        function checkSession() {
-            const str = localStorage.getItem('clinicSession');
-            if (!str) {
-                showLoginRequiredAlert();
-                return false;
-            }
-            try {
-                const session = JSON.parse(str);
-                if (Date.now() > session.expiry) {
-                    localStorage.removeItem('clinicSession');
-                    showSessionExpiredAlert();
-                    return false;
-                }
-                currentUserSession = session.user;
-                const role = (currentUserSession.role || '').toLowerCase();
-
-                if (role !== 'admin' && role !== 'superadmin') {
-                    showLoading(false);
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'ปฏิเสธการเข้าถึง',
-                        text: 'คุณไม่มีสิทธิ์เข้าถึงหน้านี้ (เฉพาะผู้ดูแลระบบ)',
-                        confirmButtonText: 'กลับหน้าหลัก',
-                        confirmButtonColor: '#5B4EFA',
-                        heightAuto: false,
-                        allowOutsideClick: false,
-                        allowEscapeKey: false,
-                        backdrop: 'rgba(15, 23, 42, 0.75)',
-                        customClass: {
-                            container: 'backdrop-blur-md'
-                        }
-                    }).then(() => { window.location.href = 'POS.php'; });
-                    return false;
-                }
-
-                document.getElementById('staffNameDisplay').innerText = currentUserSession.name || '-';
-                document.getElementById('staffRoleDisplay').innerText = role.toUpperCase();
-                if (role === 'admin' || role === 'superadmin') {
-                    document.getElementById('adminSidebarMenu').classList.remove('hidden');
-                    document.getElementById('adminSidebarMenu').classList.add('flex');
-                    const stockMenu = document.getElementById('adminStockMenu');
-                    if (stockMenu) stockMenu.classList.remove('hidden');
-                }
-                return true;
-            } catch (e) {
-                localStorage.removeItem('clinicSession');
-                showLoginRequiredAlert();
-                return false;
-            }
-        }
-
-        function formatThaiDate(dateStr) {
-            if (!dateStr) return '-';
-            const months = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-            const [y, m, d] = dateStr.split('-');
-            return `${parseInt(d)} ${months[parseInt(m)]} ${y}`;
-        }
-
-        function formatMoney(num) {
-            return parseFloat(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        }
-
-         function updateClock() {
-            const timeEl = document.getElementById('currentTime');
-                if (timeEl) timeEl.innerText = new Date().toLocaleTimeString('th-TH');
-        }
-        setInterval(updateClock, 1000);
-        updateClock();
-
-        document.addEventListener('DOMContentLoaded', () => {
-            if (!checkSession()) return;
-            setInterval(checkSession, 60000);
-            initForm();
-            document.addEventListener('click', (e) => {
-                if (!e.target.closest('#productSearchInput') && !e.target.closest('#productSuggestionList')) {
-                    document.getElementById('productSuggestionList').classList.add('hidden');
-                }
-            });
+    async function postApi(action, params = {}) {
+        const fd = new URLSearchParams();
+        fd.append('action', action);
+        for (const k in params) fd.append(k, typeof params[k] === 'object' ? JSON.stringify(params[k]) : params[k]);
+        const res = await fetch('create_purchase_order.php', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded'
+            },
+            body: fd
         });
+        return await res.json();
+    }
 
-        async function initForm() {
-            showLoading(true);
-            try {
-                const res = await postApi('get_form_init', {
-                    username: currentUserSession.username || '',
-                    name: currentUserSession.name || ''
-                });
+    function showLoading(show) {
+        const el = document.getElementById('loadingOverlay');
+        el.classList.toggle('hidden', !show);
+        el.classList.toggle('flex', show);
+    }
 
-                if (!res.success) {
-                    Swal.fire('ไม่สามารถเปิดได้', res.message, 'warning').then(() => window.location.href = 'purchase_order.php');
-                    return;
-                }
+    function toggleSidebar() {
+        document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        document.getElementById('sidebarOverlay').classList.toggle('hidden');
+    }
 
-                const sel = document.getElementById('poBranchSelect');
-                sel.innerHTML = '';
-                (res.branches || []).forEach(b => sel.innerHTML += `<option value="${b.id}">${b.name}</option>`);
+    function logout() {
+        localStorage.removeItem('clinicSession');
+        window.location.href = 'index.php';
+    }
 
-                document.getElementById('poNumberInput').value = res.next_po_number || 'PO0001';
-                document.getElementById('poDateInput').value = new Date().toLocaleDateString('en-CA');
-                currentPoItems = [];
-                renderPoItems();
-            } catch (err) {
-                Swal.fire('เชื่อมต่อไม่ได้', err.message, 'error');
-            } finally {
-                showLoading(false);
+    function showLoginRequiredAlert() {
+        showLoading(false);
+        Swal.fire({
+            icon: 'warning',
+            title: 'กรุณาเข้าสู่ระบบ',
+            text: 'คุณต้องเข้าสู่ระบบก่อนใช้งานหน้านี้',
+            confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
+            confirmButtonColor: '#5B4EFA',
+            heightAuto: false,
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            backdrop: 'rgba(15, 23, 42, 0.75)',
+            customClass: {
+                container: 'backdrop-blur-md'
             }
-        }
+        }).then((result) => {
+            if (result.isConfirmed) {
+                window.location.href = 'index.php';
+            }
+        });
+    }
 
-        function searchProducts(keyword) {
-            clearTimeout(searchTimeout);
-            const listEl = document.getElementById('productSuggestionList');
-            if (!keyword.trim()) {
-                listEl.classList.add('hidden');
+    function showSessionExpiredAlert() {
+        showLoading(false);
+        Swal.fire({
+            icon: 'info',
+            title: 'เซสชั่นหมดอายุ',
+            text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
+            confirmButtonText: 'ไปหน้าเข้าสู่ระบบ',
+            confirmButtonColor: '#5B4EFA',
+            heightAuto: false,
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            backdrop: 'rgba(15, 23, 42, 0.75)',
+            customClass: {
+                container: 'backdrop-blur-md'
+            }
+        }).then((result) => {
+            if (result.isConfirmed) {
+                window.location.href = 'index.php';
+            }
+        });
+    }
+
+    function checkSession() {
+        const str = localStorage.getItem('clinicSession');
+        if (!str) {
+            showLoginRequiredAlert();
+            return false;
+        }
+        try {
+            const session = JSON.parse(str);
+            if (Date.now() > session.expiry) {
+                localStorage.removeItem('clinicSession');
+                showSessionExpiredAlert();
+                return false;
+            }
+            currentUserSession = session.user;
+            const role = (currentUserSession.role || '').toLowerCase();
+
+            if (role !== 'admin' && role !== 'superadmin') {
+                showLoading(false);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'ปฏิเสธการเข้าถึง',
+                    text: 'คุณไม่มีสิทธิ์เข้าถึงหน้านี้ (เฉพาะผู้ดูแลระบบ)',
+                    confirmButtonText: 'กลับหน้าหลัก',
+                    confirmButtonColor: '#5B4EFA',
+                    heightAuto: false,
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    backdrop: 'rgba(15, 23, 42, 0.75)',
+                    customClass: {
+                        container: 'backdrop-blur-md'
+                    }
+                }).then(() => {
+                    window.location.href = 'POS.php';
+                });
+                return false;
+            }
+
+            document.getElementById('staffNameDisplay').innerText = currentUserSession.name || '-';
+            document.getElementById('staffRoleDisplay').innerText = role.toUpperCase();
+            if (role === 'admin' || role === 'superadmin') {
+                document.getElementById('adminSidebarMenu').classList.remove('hidden');
+                document.getElementById('adminSidebarMenu').classList.add('flex');
+                const stockMenu = document.getElementById('adminStockMenu');
+                if (stockMenu) stockMenu.classList.remove('hidden');
+            }
+            return true;
+        } catch (e) {
+            localStorage.removeItem('clinicSession');
+            showLoginRequiredAlert();
+            return false;
+        }
+    }
+
+    function formatThaiDate(dateStr) {
+        if (!dateStr) return '-';
+        const months = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.',
+            'ธ.ค.'
+        ];
+        const [y, m, d] = dateStr.split('-');
+        return `${parseInt(d)} ${months[parseInt(m)]} ${y}`;
+    }
+
+    function formatMoney(num) {
+        return parseFloat(num || 0).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+    function updateClock() {
+        const timeEl = document.getElementById('currentTime');
+        if (timeEl) timeEl.innerText = new Date().toLocaleTimeString('th-TH');
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (!checkSession()) return;
+        setInterval(checkSession, 60000);
+        initForm();
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#productSearchInput') && !e.target.closest(
+                '#productSuggestionList')) {
+                document.getElementById('productSuggestionList').classList.add('hidden');
+            }
+        });
+    });
+
+    async function initForm() {
+        showLoading(true);
+        try {
+            const res = await postApi('get_form_init', {
+                username: currentUserSession.username || '',
+                name: currentUserSession.name || ''
+            });
+
+            if (!res.success) {
+                Swal.fire('ไม่สามารถเปิดได้', res.message, 'warning').then(() => window.location.href =
+                    'purchase_order.php');
                 return;
             }
-            searchTimeout = setTimeout(async () => {
-                const res = await postApi('search_products', { keyword: keyword.trim() });
-                if (res.success && res.data.length > 0) {
-                    listEl.innerHTML = '';
-                    res.data.forEach(p => {
-                        const li = document.createElement('li');
-                        li.className = 'px-4 py-2.5 hover:bg-indigo-50 cursor-pointer flex justify-between items-center text-sm';
-                        li.innerHTML = `
-                            <div>
-                                <div class="font-medium text-gray-800">${p.product_name}</div>
-                                <div class="text-xs text-gray-400 font-mono">SKU: ${p.sku}</div>
-                            </div>
-                            <span class="text-primary font-semibold">฿${formatMoney(p.price)}</span>
-                        `;
-                        li.onclick = () => addProductToPo(p);
-                        listEl.appendChild(li);
-                    });
-                    listEl.classList.remove('hidden');
-                } else {
-                    listEl.innerHTML = `<li class="px-4 py-3 text-sm text-gray-400 text-center">ไม่พบสินค้าที่ตรงกับ "${keyword}"</li>`;
-                    listEl.classList.remove('hidden');
-                }
-            }, 200);
-        }
 
-        function addProductToPo(product) {
-            const existing = currentPoItems.find(it => it.sku === product.sku);
-            if (existing) {
-                existing.qty += 1;
-                existing.total_price = existing.qty * existing.unit_price;
-            } else {
-                const unitPrice = parseFloat(product.price || 0);
-                currentPoItems.push({
-                    sku: product.sku,
-                    product_name: product.product_name,
-                    qty: 1,
-                    unit_price: unitPrice,
-                    total_price: unitPrice
+            const sel = document.getElementById('poBranchSelect');
+            sel.innerHTML = '';
+            (res.branches || []).forEach(b => sel.innerHTML += `<option value="${b.id}">${b.name}</option>`);
+
+            document.getElementById('poNumberInput').value = res.next_po_number || 'PO0001';
+            document.getElementById('poDateInput').value = new Date().toLocaleDateString('en-CA');
+            currentPoItems = [];
+            renderPoItems();
+        } catch (err) {
+            Swal.fire('เชื่อมต่อไม่ได้', err.message, 'error');
+        } finally {
+            showLoading(false);
+        }
+    }
+
+    let lastSearchResults = [];
+
+    function searchProducts(keyword) {
+        clearTimeout(searchTimeout);
+        const listEl = document.getElementById('productSuggestionList');
+        if (!keyword.trim()) {
+            lastSearchResults = [];
+            listEl.classList.add('hidden');
+            return;
+        }
+        searchTimeout = setTimeout(async () => {
+            const res = await postApi('search_products', {
+                keyword: keyword.trim()
+            });
+            if (res.success && res.data.length > 0) {
+                lastSearchResults = res.data;
+                listEl.innerHTML = '';
+                res.data.forEach(p => {
+                    const li = document.createElement('li');
+                    li.className =
+                        'px-4 py-2.5 hover:bg-indigo-50 cursor-pointer flex justify-between items-center text-sm';
+                    li.innerHTML = `
+                    <div>
+                        <div class="font-medium text-gray-800">${p.product_name}</div>
+                        <div class="text-xs text-gray-400 font-mono">SKU: ${p.sku}</div>
+                    </div>
+                    <span class="text-primary font-semibold">฿${formatMoney(p.price)}</span>
+                `;
+                    li.onclick = () => addProductToPo(p);
+                    listEl.appendChild(li);
                 });
-            }
-            document.getElementById('productSearchInput').value = '';
-            document.getElementById('productSuggestionList').classList.add('hidden');
-            renderPoItems();
-        }
-
-        function updateItemQty(idx, val) {
-            const q = parseInt(val);
-            currentPoItems[idx].qty = (isNaN(q) || q < 1) ? 1 : q;
-            currentPoItems[idx].total_price = currentPoItems[idx].qty * currentPoItems[idx].unit_price;
-            renderPoItems();
-        }
-
-        function updateItemUnitPrice(idx, val) {
-            const p = parseFloat(val);
-            currentPoItems[idx].unit_price = (isNaN(p) || p < 0) ? 0 : p;
-            currentPoItems[idx].total_price = currentPoItems[idx].qty * currentPoItems[idx].unit_price;
-            renderPoItems();
-        }
-
-        function updateItemTotalPrice(idx, val) {
-            const t = parseFloat(val);
-            currentPoItems[idx].total_price = (isNaN(t) || t < 0) ? 0 : t;
-            renderPoItems();
-        }
-
-        function removePoItem(idx) {
-            currentPoItems.splice(idx, 1);
-            renderPoItems();
-        }
-
-        function renderPoItems() {
-            const tbody = document.getElementById('poItemsTbody');
-            tbody.innerHTML = '';
-            let sumQty = 0;
-            let sumAmt = 0;
-
-            if (currentPoItems.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-gray-400">ยังไม่มีรายการสินค้า กรุณาค้นหาและเลือกสินค้าด้านบน</td></tr>`;
+                listEl.classList.remove('hidden');
             } else {
-                currentPoItems.forEach((it, idx) => {
-                    const lineTotal = typeof it.total_price === 'number' ? it.total_price : (it.qty * it.unit_price);
-                    sumQty += it.qty;
-                    sumAmt += lineTotal;
-                    tbody.innerHTML += `
+                lastSearchResults = [];
+                listEl.innerHTML =
+                    `<li class="px-4 py-3 text-sm text-gray-400 text-center">ไม่พบสินค้าที่ตรงกับ "${keyword}"</li>`;
+                listEl.classList.remove('hidden');
+            }
+        }, 200);
+    }
+
+    async function handleSearchEnter(event) {
+        if (event.key !== 'Enter') return;
+        event.preventDefault(); // กันไม่ให้เคอร์เซอร์กระโดดไปที่อื่น
+
+        const inputEl = document.getElementById('productSearchInput');
+        const keyword = inputEl.value.trim();
+        if (!keyword) return;
+
+        // 1. ค้นหาจากผลลัพธ์ที่โหลดไว้แล้วก่อน (ถ้าตรง SKU หรือมีแค่ 1 รายการ)
+        let matched = lastSearchResults.find(p => p.sku === keyword);
+        if (!matched && lastSearchResults.length > 0) {
+            matched = lastSearchResults[0];
+        }
+
+        // 2. ถ้าผู้ใช้พิมพ์/ยิงบาร์โค้ดเร็วกว่า 200ms (debounce ยังไม่ทำงาน) ให้ยิง API ค้นหาทันที
+        if (!matched) {
+            clearTimeout(searchTimeout);
+            const res = await postApi('search_products', {
+                keyword: keyword
+            });
+            if (res.success && res.data.length > 0) {
+                matched = res.data.find(p => p.sku === keyword) || res.data[0];
+            }
+        }
+
+        if (matched) {
+            addProductToPo(matched);
+        } else {
+            inputEl.focus(); // ถ้าไม่เจอสินค้า ให้เคอร์เซอร์อยู่ที่ช่องค้นหาเดิม
+        }
+    }
+
+    function addProductToPo(product) {
+        const inputEl = document.getElementById('productSearchInput');
+        const existing = currentPoItems.find(it => it.sku === product.sku);
+
+        if (existing) {
+            inputEl.value = '';
+            lastSearchResults = [];
+            document.getElementById('productSuggestionList').classList.add('hidden');
+            Swal.fire({
+                icon: 'warning',
+                title: 'รายการสินค้าซ้ำกัน',
+                text: `สินค้า "${product.product_name}" (${product.sku}) มีอยู่ในรายการแล้ว ไม่สามารถคีย์ซ้ำได้`,
+                confirmButtonColor: '#5B4EFA',
+                confirmButtonText: 'ตกลง'
+            }).then(() => {
+                // หลังกดปิดแจ้งเตือนซ้ำ ให้เคอร์เซอร์กลับมาที่ช่องค้นหา
+                setTimeout(() => inputEl.focus(), 50);
+            });
+            return;
+        }
+
+        const unitPrice = parseFloat(product.price || 0);
+        currentPoItems.push({
+            sku: product.sku,
+            product_name: product.product_name,
+            qty: 1,
+            unit_price: unitPrice,
+            total_price: unitPrice
+        });
+
+        inputEl.value = '';
+        lastSearchResults = [];
+        document.getElementById('productSuggestionList').classList.add('hidden');
+        renderPoItems();
+        inputEl.focus(); // ดึงเคอร์เซอร์กลับมาอยู่ที่ช่องค้นหาทันทีหลังเพิ่มรายการ
+    }
+
+    function updateItemQty(idx, val) {
+        const q = parseInt(val);
+        currentPoItems[idx].qty = (isNaN(q) || q < 1) ? 1 : q;
+        currentPoItems[idx].total_price = currentPoItems[idx].qty * currentPoItems[idx].unit_price;
+        renderPoItems();
+    }
+
+    function updateItemUnitPrice(idx, val) {
+        const p = parseFloat(val);
+        currentPoItems[idx].unit_price = (isNaN(p) || p < 0) ? 0 : p;
+        currentPoItems[idx].total_price = currentPoItems[idx].qty * currentPoItems[idx].unit_price;
+        renderPoItems();
+    }
+
+    function updateItemTotalPrice(idx, val) {
+        const t = parseFloat(val);
+        currentPoItems[idx].total_price = (isNaN(t) || t < 0) ? 0 : t;
+        renderPoItems();
+    }
+
+    function removePoItem(idx) {
+        currentPoItems.splice(idx, 1);
+        renderPoItems();
+    }
+
+    function renderPoItems() {
+        const tbody = document.getElementById('poItemsTbody');
+        tbody.innerHTML = '';
+        let sumQty = 0;
+        let sumAmt = 0;
+
+        if (currentPoItems.length === 0) {
+            tbody.innerHTML =
+                `<tr><td colspan="7" class="py-8 text-center text-gray-400">ยังไม่มีรายการสินค้า กรุณาค้นหาและเลือกสินค้าด้านล่าง</td></tr>`;
+        } else {
+            currentPoItems.forEach((it, idx) => {
+                const lineTotal = typeof it.total_price === 'number' ? it.total_price : (it.qty * it
+                .unit_price);
+                sumQty += it.qty;
+                sumAmt += lineTotal;
+                tbody.innerHTML += `
                         <tr>
                             <td class="py-2.5 px-3 text-center text-gray-500">${idx + 1}</td>
                             <td class="py-2.5 px-3 font-mono text-xs text-gray-600">${it.sku}</td>
@@ -766,82 +904,99 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             </td>
                         </tr>
                     `;
-                });
-            }
-
-            document.getElementById('poSummaryQty').innerText = sumQty.toLocaleString();
-            document.getElementById('poSummaryAmount').innerText = formatMoney(sumAmt);
+            });
         }
 
-        async function savePo() {
-            const branchSel = document.getElementById('poBranchSelect');
-            const branchId = branchSel.value;
-            const branchName = branchSel.options[branchSel.selectedIndex]?.text || branchId;
-            const poDate = document.getElementById('poDateInput').value;
+        document.getElementById('poSummaryQty').innerText = sumQty.toLocaleString();
+        document.getElementById('poSummaryAmount').innerText = formatMoney(sumAmt);
+    }
 
-            if (!branchId) { Swal.fire('แจ้งเตือน', 'กรุณาเลือกร้านค้าเป้าหมาย', 'warning'); return; }
-            if (currentPoItems.length === 0) { Swal.fire('แจ้งเตือน', 'กรุณาเพิ่มรายการสินค้าอย่างน้อย 1 รายการ', 'warning'); return; }
+    async function savePo() {
+        const branchSel = document.getElementById('poBranchSelect');
+        const branchId = branchSel.value;
+        const branchName = branchSel.options[branchSel.selectedIndex]?.text || branchId;
+        const poDate = document.getElementById('poDateInput').value;
 
-            showLoading(true);
-            try {
-                const res = await postApi('save_po', {
-                    payload: {
-                        branch_id: branchId,
-                        po_date: poDate,
-                        created_by: currentUserSession.userId || currentUserSession.username || '',
-                        items: currentPoItems
-                    }
-                });
+        if (!branchId) {
+            Swal.fire('แจ้งเตือน', 'กรุณาเลือกร้านค้าเป้าหมาย', 'warning');
+            return;
+        }
+        if (currentPoItems.length === 0) {
+            Swal.fire('แจ้งเตือน', 'กรุณาเพิ่มรายการสินค้าอย่างน้อย 1 รายการ', 'warning');
+            return;
+        }
 
-                if (res.success) {
-                    currentPdfPoNumber = res.po_number;
-                    const totalQty = currentPoItems.reduce((s, it) => s + it.qty, 0);
+        showLoading(true);
+        try {
+            const res = await postApi('save_po', {
+                payload: {
+                    branch_id: branchId,
+                    po_date: poDate,
+                    created_by: currentUserSession.userId || currentUserSession.username || '',
+                    items: currentPoItems
+                }
+            });
 
-                    document.getElementById('pdfBranchName').innerText = branchName;
-                    document.getElementById('pdfPoNumber').innerText = res.po_number;
-                    document.getElementById('pdfPoDate').innerText = formatThaiDate(poDate);
-                    document.getElementById('pdfTotalQty').innerText = totalQty.toLocaleString();
-                    document.getElementById('pdfFileNameBtn').innerText = `${res.po_number}.pdf`;
+            if (res.success) {
+                currentPdfPoNumber = res.po_number;
+                const totalQty = currentPoItems.reduce((s, it) => s + it.qty, 0);
 
-                    const tbody = document.getElementById('pdfItemsTbody');
-                    tbody.innerHTML = '';
-                    currentPoItems.forEach((it, idx) => {
-                        tbody.innerHTML += `
+                document.getElementById('pdfBranchName').innerText = branchName;
+                document.getElementById('pdfPoNumber').innerText = res.po_number;
+                document.getElementById('pdfPoDate').innerText = formatThaiDate(poDate);
+                document.getElementById('pdfTotalQty').innerText = totalQty.toLocaleString();
+                document.getElementById('pdfFileNameBtn').innerText = `${res.po_number}.pdf`;
+
+                const tbody = document.getElementById('pdfItemsTbody');
+                tbody.innerHTML = '';
+                currentPoItems.forEach((it, idx) => {
+                    tbody.innerHTML += `
                             <tr>
                                 <td class="py-2 pr-2 align-top">${idx + 1}</td>
                                 <td class="py-2 px-2 align-top">${it.product_name} (SKU: ${it.sku})</td>
                                 <td class="py-2 pl-2 text-right font-mono align-top">${parseFloat(it.qty).toFixed(3)}</td>
                             </tr>
                         `;
-                    });
+                });
 
-                    const modal = document.getElementById('pdfPreviewModal');
-                    modal.classList.remove('hidden');
-                    modal.classList.add('flex');
-                } else {
-                    Swal.fire('ข้อผิดพลาด', res.message, 'error');
-                }
-            } catch (err) {
-                Swal.fire('ข้อผิดพลาด', err.message, 'error');
-            } finally {
-                showLoading(false);
+                const modal = document.getElementById('pdfPreviewModal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                Swal.fire('ข้อผิดพลาด', res.message, 'error');
             }
+        } catch (err) {
+            Swal.fire('ข้อผิดพลาด', err.message, 'error');
+        } finally {
+            showLoading(false);
         }
+    }
 
-        function downloadPdf() {
-            const element = document.getElementById('pdfDocumentArea');
-            html2pdf().set({
-                margin: 10,
-                filename: `${currentPdfPoNumber}.pdf`,
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 2, useCORS: true },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-            }).from(element).save();
-        }
+    function downloadPdf() {
+        const element = document.getElementById('pdfDocumentArea');
+        html2pdf().set({
+            margin: 10,
+            filename: `${currentPdfPoNumber}.pdf`,
+            image: {
+                type: 'jpeg',
+                quality: 0.98
+            },
+            html2canvas: {
+                scale: 2,
+                useCORS: true
+            },
+            jsPDF: {
+                unit: 'mm',
+                format: 'a4',
+                orientation: 'portrait'
+            }
+        }).from(element).save();
+    }
 
-        function goToHistory() {
-            window.location.href = 'purchase_order.php';
-        }
+    function goToHistory() {
+        window.location.href = 'purchase_order.php';
+    }
     </script>
 </body>
+
 </html>

@@ -418,9 +418,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
 
         <div class="flex-1 p-4 sm:p-6 lg:p-8 content-area overflow-y-auto">
-             <input type="hidden" id="editPoId" value="">
+            <input type="hidden" id="editPoId" value="">
             <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-7 max-w-5xl mx-auto space-y-6">
-               
+
 
                 <!-- ส่วนหัวเอกสาร -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -441,41 +441,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     </div>
                 </div>
 
-                <!-- ค้นหาสินค้า Auto Suggestion -->
-                <div class="relative">
-                    <label class="block text-sm font-semibold text-gray-800 mb-1.5">รายการสินค้า</label>
-                    <div class="relative">
-                        <i class='bx bx-search absolute left-3.5 top-3 text-gray-400 text-lg'></i>
-                        <input type="text" id="productSearchInput" autocomplete="off"
-                            oninput="searchProducts(this.value)"
-                            placeholder="พิมพ์รหัสสินค้า 5 หลัก เช่น 01285 หรือชื่อสินค้า..."
-                            class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
-                    </div>
-                    <ul id="productSuggestionList"
-                        class="hidden absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-xl max-h-60 overflow-y-auto z-30 divide-y divide-gray-100">
-                    </ul>
-                </div>
+                <!-- รายการสินค้าและตาราง -->
+                <div class="space-y-3">
+                    <label class="block text-sm font-semibold text-gray-800">รายการสินค้า</label>
 
-                <!-- ตารางรายการสินค้าที่เลือก -->
-                <div class="border border-gray-200 rounded-xl overflow-x-auto">
-                    <table class="w-full text-left text-sm whitespace-nowrap">
-                        <thead class="bg-gray-50 text-xs text-gray-600 border-b border-gray-200">
-                            <tr>
-                                <th class="py-3 px-3 text-center w-14">ลำดับ</th>
-                                <th class="py-3 px-3">รหัสสินค้า / SKU</th>
-                                <th class="py-3 px-3">ชื่อสินค้า</th>
-                                <th class="py-3 px-3 text-center w-28">จำนวนสั่งซื้อ</th>
-                                <th class="py-3 px-3 text-right w-32">ราคาต่อหน่วย (บาท)</th>
-                                <th class="py-3 px-3 text-right w-32">ราคารวม (บาท)</th>
-                                <th class="py-3 px-3 text-center w-14">ลบ</th>
-                            </tr>
-                        </thead>
-                        <tbody id="poItemsTbody" class="divide-y divide-gray-100">
-                            <tr>
-                                <td colspan="7" class="py-8 text-center text-gray-400">กำลังโหลดรายการสินค้า...</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <!-- ตารางรายการสินค้าที่เลือก -->
+                    <div class="border border-gray-200 rounded-xl overflow-x-auto">
+                        <table class="w-full text-left text-sm whitespace-nowrap">
+                            <thead class="bg-gray-50 text-xs text-gray-600 border-b border-gray-200">
+                                <tr>
+                                    <th class="py-3 px-3 text-center w-14">ลำดับ</th>
+                                    <th class="py-3 px-3">รหัสสินค้า / SKU</th>
+                                    <th class="py-3 px-3">ชื่อสินค้า</th>
+                                    <th class="py-3 px-3 text-center w-28">จำนวนสั่งซื้อ</th>
+                                    <th class="py-3 px-3 text-right w-32">ราคาต่อหน่วย (บาท)</th>
+                                    <th class="py-3 px-3 text-right w-32">ราคารวม (บาท)</th>
+                                    <th class="py-3 px-3 text-center w-14">ลบ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="poItemsTbody" class="divide-y divide-gray-100">
+                                <tr>
+                                    <td colspan="7" class="py-8 text-center text-gray-400">กำลังโหลดรายการสินค้า...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- ค้นหาสินค้า Auto Suggestion (ด้านล่างต่อจากรายการที่คีย์ล่าสุด) -->
+                    <div class="relative">
+                        <div class="relative">
+                            <i
+                                class='bx bx-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-lg pointer-events-none'></i>
+                            <input type="text" id="productSearchInput" autocomplete="off"
+                                oninput="searchProducts(this.value)" onkeydown="handleSearchEnter(event)"
+                                placeholder="พิมพ์รหัสสินค้า 5 หลัก เช่น 01285 หรือชื่อสินค้า..."
+                                class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                        </div>
+                        <ul id="productSuggestionList"
+                            class="hidden absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-xl max-h-60 overflow-y-auto z-30 divide-y divide-gray-100">
+                        </ul>
+                    </div>
                 </div>
 
                 <!-- สรุปยอดและปุ่มบันทึกการแก้ไข -->
@@ -635,7 +640,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 customClass: {
                     container: 'backdrop-blur-md'
                 }
-            }).then(() => { window.location.href = 'POS.php'; });
+            }).then(() => {
+                window.location.href = 'POS.php';
+            });
             return false;
         }
 
@@ -735,10 +742,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }
     }
 
+    let lastSearchResults = [];
+
     function searchProducts(keyword) {
         clearTimeout(searchTimeout);
         const listEl = document.getElementById('productSuggestionList');
         if (!keyword.trim()) {
+            lastSearchResults = [];
             listEl.classList.add('hidden');
             return;
         }
@@ -747,6 +757,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 keyword: keyword.trim()
             });
             if (res.success && res.data.length > 0) {
+                lastSearchResults = res.data;
                 listEl.innerHTML = '';
                 res.data.forEach(p => {
                     const li = document.createElement('li');
@@ -764,6 +775,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 });
                 listEl.classList.remove('hidden');
             } else {
+                lastSearchResults = [];
                 listEl.innerHTML =
                     `<li class="px-4 py-3 text-sm text-gray-400 text-center">ไม่พบสินค้าที่ตรงกับ "${keyword}"</li>`;
                 listEl.classList.remove('hidden');
@@ -771,24 +783,68 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         }, 200);
     }
 
+    async function handleSearchEnter(event) {
+        if (event.key !== 'Enter') return;
+        event.preventDefault(); // กันไม่ให้เคอร์เซอร์กระโดดหลุดไปที่อื่น
+
+        const inputEl = document.getElementById('productSearchInput');
+        const keyword = inputEl.value.trim();
+        if (!keyword) return;
+
+        let matched = lastSearchResults.find(p => p.sku === keyword);
+        if (!matched && lastSearchResults.length > 0) {
+            matched = lastSearchResults[0];
+        }
+
+        // กรณีพิมพ์หรือยิงบาร์โค้ดเร็วกว่า 200ms ให้ยิง API ค้นหาทันที
+        if (!matched) {
+            clearTimeout(searchTimeout);
+            const res = await postApi('search_products', {
+                keyword: keyword
+            });
+            if (res.success && res.data.length > 0) {
+                matched = res.data.find(p => p.sku === keyword) || res.data[0];
+            }
+        }
+
+        if (matched) {
+            addProductToPo(matched);
+        } else {
+            inputEl.focus(); // ไม่พบสินค้า ให้เคอร์เซอร์อยู่ที่ช่องค้นหาเดิม
+        }
+    }
+
     function addProductToPo(product) {
+        const inputEl = document.getElementById('productSearchInput');
         const existing = currentPoItems.find(it => it.sku === product.sku);
         if (existing) {
-            existing.qty += 1;
-            existing.total_price = existing.qty * existing.unit_price;
-        } else {
-            const unitPrice = parseFloat(product.price || 0);
-            currentPoItems.push({
-                sku: product.sku,
-                product_name: product.product_name,
-                qty: 1,
-                unit_price: unitPrice,
-                total_price: unitPrice
+            inputEl.value = '';
+            lastSearchResults = [];
+            document.getElementById('productSuggestionList').classList.add('hidden');
+            Swal.fire({
+                icon: 'warning',
+                title: 'รายการสินค้าซ้ำกัน',
+                text: `สินค้า "${product.product_name}" (${product.sku}) มีอยู่ในรายการแล้ว ไม่สามารถคีย์ซ้ำได้`,
+                confirmButtonColor: '#5B4EFA',
+                confirmButtonText: 'ตกลง'
+            }).then(() => {
+                setTimeout(() => inputEl.focus(), 50); // ดึงเคอร์เซอร์กลับหลังปิดแจ้งเตือน
             });
+            return;
         }
-        document.getElementById('productSearchInput').value = '';
+        const unitPrice = parseFloat(product.price || 0);
+        currentPoItems.push({
+            sku: product.sku,
+            product_name: product.product_name,
+            qty: 1,
+            unit_price: unitPrice,
+            total_price: unitPrice
+        });
+        inputEl.value = '';
+        lastSearchResults = [];
         document.getElementById('productSuggestionList').classList.add('hidden');
         renderPoItems();
+        inputEl.focus(); // ดึงเคอร์เซอร์กลับมาอยู่ที่ช่องค้นหาทันที
     }
 
     function updateItemQty(idx, val) {
@@ -824,10 +880,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
         if (currentPoItems.length === 0) {
             tbody.innerHTML =
-                `<tr><td colspan="7" class="py-8 text-center text-gray-400">ยังไม่มีรายการสินค้า กรุณาค้นหาและเลือกสินค้าด้านบน</td></tr>`;
+                `<tr><td colspan="7" class="py-8 text-center text-gray-400">ยังไม่มีรายการสินค้า กรุณาค้นหาและเลือกสินค้าด้านล่าง</td></tr>`;
         } else {
             currentPoItems.forEach((it, idx) => {
-                const lineTotal = typeof it.total_price === 'number' ? it.total_price : (it.qty * it.unit_price);
+                const lineTotal = typeof it.total_price === 'number' ? it.total_price : (it.qty * it
+                    .unit_price);
                 sumQty += it.qty;
                 sumAmt += lineTotal;
                 tbody.innerHTML += `
