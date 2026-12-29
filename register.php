@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $hashedPassword = hash('sha256', $password);
 
         // สร้างรหัสอ้างอิงผู้ใช้ USR_ + timestamp หน่วยมิลลิวินาที
-        $userCode = 'USR_' . round(microtime(true) * 1000);
+        $userCode = 'USR_' . sprintf('%.0f', round(microtime(true) * 1000));
         $role     = 'staff';
         $status   = 'pending';
         $branches = '';

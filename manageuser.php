@@ -194,7 +194,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             }
             $stmtDup->close();
 
-            $newUserCode = 'USR_' . round(microtime(true) * 1000);
+            $newUserCode = 'USR_' . sprintf('%.0f', round(microtime(true) * 1000));
             $hashedPass  = hash('sha256', $password);
 
             $stmtIns = $conn->prepare("INSERT INTO users (user_code, username, email, full_name, password, userrole, status_user, branches) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
